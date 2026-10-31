@@ -133,6 +133,12 @@
 
                             <span class="nbt-muted" x-show="detail.summary" x-text="detail.summary"></span>
                             <span class="nbt-error" x-show="detail.error" x-text="detail.error"></span>
+
+                            <div x-show="detail.canSnbt && canSave">
+                                <x-filament::button size="sm" color="gray" icon="tabler-code" x-on:click="panelSnbt()">
+                                    <span x-text="S.edit_snbt"></span>
+                                </x-filament::button>
+                            </div>
                         </div>
                     </template>
                 </aside>
@@ -161,6 +167,24 @@
                             <span class="nbt-muted" x-text="item.hint"></span>
                         </button>
                     </template>
+                </div>
+            </template>
+        </div>
+
+        <div class="nbt-overlay" x-show="snbt" x-cloak>
+            <template x-if="snbt">
+                <div class="nbt-dialog">
+                    <h2 x-text="S.edit_snbt"></h2>
+                    <textarea class="nbt-textarea" spellcheck="false" x-model="snbt.text"></textarea>
+                    <span class="nbt-error" x-show="snbt.error" x-text="snbt.error"></span>
+                    <div class="nbt-row-group" style="justify-content: flex-end">
+                        <x-filament::button color="gray" x-on:click="snbt = null">
+                            <span x-text="S.cancel"></span>
+                        </x-filament::button>
+                        <x-filament::button x-on:click="applySnbt()">
+                            <span x-text="S.apply"></span>
+                        </x-filament::button>
+                    </div>
                 </div>
             </template>
         </div>

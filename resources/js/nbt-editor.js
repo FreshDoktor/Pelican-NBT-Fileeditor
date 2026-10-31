@@ -306,6 +306,7 @@ Alpine.data('nbtEditor', (config) => {
             multiline: type === Nbt.STRING,
             value: !scalar ? '' : row.array ? String(row.array.value[row.index]) : tag.type === Nbt.STRING ? tag.value : Nbt.formatNumber(tag.type, tag.value),
             summary: scalar ? '' : describe(tag)[0],
+            canSnbt: !row.array,
             error: '',
         };
     }
@@ -610,6 +611,47 @@ Alpine.data('nbtEditor', (config) => {
         run(() => { tag.type = type; tag.value = value; }, () => { tag.type = oldType; tag.value = oldValue; });
     }
 
+    function replace(row, replacement) {
+        const { tag, parent, index } = row;
+        const entry = { ...replacement, name: tag.name };
+
+        if (parent?.type === Nbt.LIST && parent.value.length > 1 && entry.type !== parent.elementType) {
+            throw new Nbt.NbtError('wrong_list_type', { type: typeName(parent.elementType) });
+        }
+
+        if (!parent && !Nbt.isContainer(entry.type)) {
+            throw new Nbt.NbtError('root_type');
+        }
+
+        const elementType = parent?.elementType;
+
+        run(() => {
+            if (parent) {
+                parent.value[index] = entry;
+
+                if (parent.type === Nbt.LIST) {
+                    parent.elementType = entry.type;
+                }
+            } else {
+                document_.root = entry;
+            }
+        }, () => {
+            if (parent) {
+                parent.value[index] = tag;
+
+                if (parent.type === Nbt.LIST) {
+                    parent.elementType = elementType;
+                }
+            } else {
+                document_.root = tag;
+            }
+        });
+
+        expanded.add(entry);
+        buildRows();
+        select({ tag: entry });
+    }
+
     function menuFor(row) {
         const tag = row.tag;
         const canAdd = !row.array && Nbt.isContainer(tag.type);
@@ -628,6 +670,8 @@ Alpine.data('nbtEditor', (config) => {
             if (row.parent?.type === Nbt.COMPOUND) {
                 items.push({ label: S.rename, hint: 'F2', run: () => startEdit('name') });
             }
+
+            items.push({ label: S.edit_snbt, run: () => openSnbt(row) });
 
             if (row.parent) {
                 items.push({ label: S.duplicate, hint: 'Ctrl+D', run: () => duplicate(row) });
@@ -652,6 +696,10 @@ Alpine.data('nbtEditor', (config) => {
             // Stay on the screen, the menu is about 22rem high at most.
             ui.menu = { items, x: Math.min(x, window.innerWidth - 260), y: Math.min(y, window.innerHeight - 360) };
         }
+    }
+
+    function openSnbt(row) {
+        ui.snbt = { row, text: Nbt.stringify(row.tag, 2), error: '' };
     }
 
     function moveSelection(delta) {
@@ -743,6 +791,7 @@ Alpine.data('nbtEditor', (config) => {
         conflict: false,
         detail: null,
         menu: null,
+        snbt: null,
         numberTypes: [Nbt.BYTE, Nbt.SHORT, Nbt.INT, Nbt.LONG, Nbt.FLOAT, Nbt.DOUBLE].map((type) => ({ type, label: typeName(type) })),
 
         async init() {
@@ -964,9 +1013,26 @@ Alpine.data('nbtEditor', (config) => {
             }
         },
 
+        panelSnbt() {
+            const row = selectedRow();
+
+            if (row) {
+                openSnbt(row);
+            }
+        },
+
         copyPath() {
             navigator.clipboard?.writeText(this.detail.path).catch(() => {});
             notify(S.copied, null, 'success');
+        },
+
+        applySnbt() {
+            try {
+                replace(this.snbt.row, Nbt.parseSnbt(this.snbt.text));
+                this.snbt = null;
+            } catch (error) {
+                this.snbt.error = errorText(error);
+            }
         },
 
         async save(overwrite = false) {
