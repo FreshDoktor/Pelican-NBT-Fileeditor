@@ -2,7 +2,7 @@
     "id": "minecraft-nbt-editor",
     "name": "Minecraft NBT Editor",
     "author": "FreshDoktor",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "Opens NBT files right from the file manager and edits them in a tree view",
     "category": "plugin",
     "url": null,
