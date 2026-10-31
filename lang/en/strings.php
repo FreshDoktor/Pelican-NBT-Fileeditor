@@ -7,6 +7,8 @@ return [
     'editor' => [
         'loading' => 'Loading the file…',
         'back' => 'Back to the files',
+        'undo' => 'Undo (Ctrl+Z)',
+        'redo' => 'Redo (Ctrl+Y)',
         'expand_all' => 'Expand all',
         'collapse_all' => 'Collapse all',
         'read_only' => 'Read only',

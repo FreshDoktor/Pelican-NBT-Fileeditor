@@ -7,6 +7,8 @@ return [
     'editor' => [
         'loading' => 'Datei wird geladen…',
         'back' => 'Zurück zu den Dateien',
+        'undo' => 'Rückgängig (Strg+Z)',
+        'redo' => 'Wiederholen (Strg+Y)',
         'expand_all' => 'Alles aufklappen',
         'collapse_all' => 'Alles einklappen',
         'read_only' => 'Nur lesen',

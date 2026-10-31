@@ -27,6 +27,10 @@ function formatBytes(bytes) {
     return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
+function isTyping(element) {
+    return element?.tagName === 'INPUT' || element?.tagName === 'TEXTAREA' || element?.tagName === 'SELECT';
+}
+
 Alpine.data('nbtEditor', (config) => {
     const S = config.strings;
 
@@ -329,6 +333,26 @@ Alpine.data('nbtEditor', (config) => {
         afterChange();
     }
 
+    function undo() {
+        const command = undoStack.pop();
+
+        if (command) {
+            command.undo();
+            redoStack.push(command);
+            afterChange();
+        }
+    }
+
+    function redo() {
+        const command = redoStack.pop();
+
+        if (command) {
+            command.redo();
+            undoStack.push(command);
+            afterChange();
+        }
+    }
+
     function setField(tag, field, value) {
         const before = tag[field];
 
@@ -609,6 +633,30 @@ Alpine.data('nbtEditor', (config) => {
 
             event.preventDefault();
         },
+
+        onWindowKeyDown(event) {
+            if (this.state !== 'ready' || !(event.ctrlKey || event.metaKey)) {
+                return;
+            }
+
+            const key = event.key.toLowerCase();
+
+            if (!isTyping(document.activeElement) && key === 'z') {
+                event.preventDefault();
+
+                if (event.shiftKey) {
+                    redo();
+                } else {
+                    undo();
+                }
+            } else if (!isTyping(document.activeElement) && key === 'y') {
+                event.preventDefault();
+                redo();
+            }
+        },
+
+        undo,
+        redo,
 
         expandAll() {
             setAllExpanded(true);

@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div x-data="nbtEditor(@js($this->getEditorConfig()))" wire:ignore class="nbt">
+    <div x-data="nbtEditor(@js($this->getEditorConfig()))" wire:ignore class="nbt" x-on:keydown.window="onWindowKeyDown($event)">
         <style>
             .nbt { --nbt-border: rgba(127, 127, 127, 0.25); --nbt-muted: rgb(113, 113, 122); --nbt-hover: rgba(127, 127, 127, 0.1); --nbt-selected: rgba(59, 130, 246, 0.16); --nbt-surface: #fff;
                 --nbt-byte: #b45309; --nbt-short: #c2410c; --nbt-int: #1d4ed8; --nbt-long: #6d28d9; --nbt-float: #0f766e; --nbt-double: #047857; --nbt-string: #15803d; --nbt-container: #a16207; --nbt-array: #be185d; }
@@ -62,6 +62,8 @@
                     <span x-text="S.back"></span>
                 </x-filament::button>
 
+                <x-filament::icon-button color="gray" icon="tabler-arrow-back-up" x-show="canSave" x-on:click="undo()" x-bind:disabled="!canUndo" x-bind:title="S.undo" />
+                <x-filament::icon-button color="gray" icon="tabler-arrow-forward-up" x-show="canSave" x-on:click="redo()" x-bind:disabled="!canRedo" x-bind:title="S.redo" />
                 <x-filament::icon-button color="gray" icon="tabler-arrows-maximize" x-on:click="expandAll()" x-bind:title="S.expand_all" />
                 <x-filament::icon-button color="gray" icon="tabler-arrows-minimize" x-on:click="collapseAll()" x-bind:title="S.collapse_all" />
 
