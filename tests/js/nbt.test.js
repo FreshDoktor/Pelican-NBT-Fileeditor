@@ -1,7 +1,10 @@
 // Run with: node --test tests/js
+// NBT_SAMPLES=<folder> also runs every *.nbt file below that folder through the codec.
 const assert = require('node:assert/strict');
+const { readdirSync, readFileSync, statSync } = require('node:fs');
+const { join } = require('node:path');
 const { test } = require('node:test');
-const { gzipSync, deflateSync } = require('node:zlib');
+const { gzipSync, deflateSync, gunzipSync } = require('node:zlib');
 const Nbt = require('../../resources/js/nbt.js');
 
 function sample() {
@@ -130,4 +133,37 @@ test('clone is independent', () => {
 
     assert.equal(root.value[0].value, -1);
     assert.equal(root.value[7].value[0], -128);
+});
+
+function* walk(folder) {
+    for (const entry of readdirSync(folder)) {
+        const path = join(folder, entry);
+
+        if (statSync(path).isDirectory()) {
+            yield* walk(path);
+        } else if (entry.endsWith('.nbt')) {
+            yield path;
+        }
+    }
+}
+
+test('real files', { skip: !process.env.NBT_SAMPLES }, async () => {
+    let count = 0;
+
+    for (const path of walk(process.env.NBT_SAMPLES)) {
+        const file = new Uint8Array(readFileSync(path));
+        const document = await Nbt.parse(file);
+        const raw = file[0] === 0x1f ? new Uint8Array(gunzipSync(file)) : file;
+
+        assert.deepEqual(Buffer.from(Nbt.write(document)), Buffer.from(raw), path);
+        assert.deepEqual(Buffer.from(Nbt.write(await Nbt.parse(await Nbt.serialize(document)))), Buffer.from(raw), path);
+
+        const reparsed = Nbt.parseSnbt(Nbt.stringify(document.root));
+
+        assert.deepEqual(reparsed.value, emptyListsUntyped(Nbt.clone(document.root)).value, path);
+        count++;
+    }
+
+    assert.ok(count > 0);
+    console.log(`${count} files`);
 });
