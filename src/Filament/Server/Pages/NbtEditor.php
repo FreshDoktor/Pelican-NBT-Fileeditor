@@ -101,6 +101,7 @@ class NbtEditor extends Page
         return [
             ...$file,
             'url' => $this->service()->getDownloadLink($server, user(), $this->path),
+            'offline' => $this->service()->isOffline($server),
             'canSave' => $this->canSave(),
         ];
     }

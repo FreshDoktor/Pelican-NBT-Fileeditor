@@ -23,6 +23,7 @@ return [
         'read_only' => 'Nur lesen',
         'unsaved_badge' => 'Ungespeicherte Änderungen',
         'unsaved' => 'Es gibt ungespeicherte Änderungen. Trotzdem verlassen?',
+        'server_running' => 'Der Server läuft. Minecraft hält manche Dateien im Speicher und überschreibt sie, zum Beispiel level.dat und Spielerdaten. Stoppe den Server, bevor du diese bearbeitest.',
         'no_name' => '(ohne Namen)',
         'name' => 'Name',
         'type' => 'Typ',
