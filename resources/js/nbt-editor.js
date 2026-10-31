@@ -13,6 +13,10 @@ const TYPE_LABELS = {
     [Nbt.BYTE_ARRAY]: 'B[]', [Nbt.STRING]: 'T', [Nbt.LIST]: '[ ]', [Nbt.COMPOUND]: '{ }', [Nbt.INT_ARRAY]: 'I[]', [Nbt.LONG_ARRAY]: 'L[]',
 };
 
+const NEW_TAG_TYPES = [
+    Nbt.COMPOUND, Nbt.LIST, Nbt.STRING, Nbt.BYTE, Nbt.SHORT, Nbt.INT, Nbt.LONG, Nbt.FLOAT, Nbt.DOUBLE, Nbt.BYTE_ARRAY, Nbt.INT_ARRAY, Nbt.LONG_ARRAY,
+];
+
 function translate(text, values = {}) {
     return Object.entries(values).reduce((result, [key, value]) => result.replaceAll(':' + key, value), text ?? '');
 }
@@ -214,6 +218,16 @@ Alpine.data('nbtEditor', (config) => {
 
                 node.append(element('span', `nbt-value ${className}`, text));
             }
+        }
+
+        if (ui.canSave) {
+            const menu = element('button', 'nbt-more', '⋮');
+
+            menu.type = 'button';
+            menu.dataset.menu = '';
+            menu.tabIndex = -1;
+            menu.title = S.actions;
+            node.append(menu);
         }
 
         return node;
@@ -446,6 +460,156 @@ Alpine.data('nbtEditor', (config) => {
         ui.$refs.viewport.focus({ preventScroll: true });
     }
 
+    function uniqueName(compound, base) {
+        const taken = new Set(compound.value.map((tag) => tag.name));
+        let name = base;
+
+        for (let i = 2; taken.has(name); i++) {
+            name = `${base}_${i}`;
+        }
+
+        return name;
+    }
+
+    /** Puts a tag into a compound or list, returns false when a list can't hold it. */
+    function insert(container, index, tag) {
+        const isList = container.type === Nbt.LIST;
+
+        if (isList && container.value.length > 0 && tag.type !== container.elementType) {
+            notify(S.invalid_value, translate(S.errors.wrong_list_type, { type: typeName(container.elementType) }), 'warning');
+
+            return false;
+        }
+
+        const entry = { ...tag, name: isList ? null : uniqueName(container, tag.name ?? 'new_tag') };
+        const elementType = container.elementType;
+
+        run(() => {
+            container.value.splice(index, 0, entry);
+
+            if (isList) {
+                container.elementType = entry.type;
+            }
+        }, () => {
+            container.value.splice(index, 1);
+
+            if (isList) {
+                container.elementType = elementType;
+            }
+        });
+
+        expanded.add(container);
+        buildRows();
+        select({ tag: entry });
+
+        return true;
+    }
+
+    function addTag(row, type) {
+        const inside = !row.array && Nbt.isContainer(row.tag.type);
+        const container = inside ? row.tag : row.parent;
+        const index = inside ? container.value.length : row.index + 1;
+        const tag = Nbt.createTag(type, 'new_tag');
+
+        if (insert(container, index, tag) && container.type === Nbt.COMPOUND) {
+            startEdit('name');
+        }
+    }
+
+    function resizeArray(tag, build) {
+        const before = tag.value;
+        const after = build(before);
+
+        run(() => { tag.value = after; }, () => { tag.value = before; });
+    }
+
+    function addArrayEntry(row) {
+        const tag = row.array ?? row.tag;
+        const index = row.array ? row.index + 1 : tag.value.length;
+
+        resizeArray(tag, (values) => {
+            const grown = new values.constructor(values.length + 1);
+
+            grown.set(values.subarray(0, index));
+            grown.set(values.subarray(index), index + 1);
+
+            return grown;
+        });
+
+        expanded.add(tag);
+        buildRows();
+        select({ array: tag, index });
+    }
+
+    function remove(row) {
+        if (row.array) {
+            const { array, index } = row;
+
+            resizeArray(array, (values) => {
+                const shrunk = new values.constructor(values.length - 1);
+
+                shrunk.set(values.subarray(0, index));
+                shrunk.set(values.subarray(index + 1), index);
+
+                return shrunk;
+            });
+
+            select(array.value.length ? { array, index: Math.min(index, array.value.length - 1) } : { tag: array });
+
+            return;
+        }
+
+        if (!row.parent) {
+            return;
+        }
+
+        const { parent, index, tag } = row;
+
+        run(() => parent.value.splice(index, 1), () => parent.value.splice(index, 0, tag));
+
+        const neighbor = parent.value[Math.min(index, parent.value.length - 1)];
+
+        select({ tag: neighbor ?? parent });
+    }
+
+    function menuFor(row) {
+        const tag = row.tag;
+        const canAdd = !row.array && Nbt.isContainer(tag.type);
+        const container = row.array ? null : canAdd ? tag : row.parent;
+        const items = [];
+
+        if (row.array || Nbt.isArray(tag?.type)) {
+            items.push({ label: S.add_entry, run: () => addArrayEntry(row) });
+        } else if (container?.type === Nbt.LIST && container.value.length > 0) {
+            items.push({ label: translate(S.add_element, { type: typeName(container.elementType) }), run: () => addTag(row, container.elementType) });
+        } else if (container) {
+            items.push({ label: S.add_tag, types: NEW_TAG_TYPES.map((type) => ({ type, badge: TYPE_LABELS[type], label: typeName(type), run: () => addTag(row, type) })) });
+        }
+
+        if (!row.array) {
+            if (row.parent?.type === Nbt.COMPOUND) {
+                items.push({ label: S.rename, hint: 'F2', run: () => startEdit('name') });
+            }
+        }
+
+        if (row.array || row.parent) {
+            items.push({ label: S.delete, hint: 'Del', danger: true, run: () => remove(row) });
+        }
+
+        return items;
+    }
+
+    function openMenu(row, x, y) {
+        selectRow(row);
+
+        const items = menuFor(row);
+
+        if (items.length) {
+            // Stay on the screen, the menu is about 22rem high at most.
+            ui.menu = { items, x: Math.min(x, window.innerWidth - 260), y: Math.min(y, window.innerHeight - 360) };
+        }
+    }
+
     function moveSelection(delta) {
         const next = Math.max(0, Math.min(rows.length - 1, selectedIndex() + delta));
 
@@ -534,6 +698,7 @@ Alpine.data('nbtEditor', (config) => {
         saving: false,
         conflict: false,
         detail: null,
+        menu: null,
 
         async init() {
             ui = this;
@@ -613,6 +778,10 @@ Alpine.data('nbtEditor', (config) => {
 
             if (event.target.closest('[data-toggle]')) {
                 toggle(row.tag);
+            } else if (event.target.closest('[data-menu]')) {
+                const box = event.target.getBoundingClientRect();
+
+                openMenu(row, box.left, box.bottom);
             } else {
                 selectRow(row);
 
@@ -630,6 +799,15 @@ Alpine.data('nbtEditor', (config) => {
                 startEdit('name');
             } else {
                 startEdit('value');
+            }
+        },
+
+        onContextMenu(event) {
+            const row = this.rowOf(event.target);
+
+            if (row && this.canSave) {
+                event.preventDefault();
+                openMenu(row, event.clientX, event.clientY);
             }
         },
 
@@ -662,6 +840,8 @@ Alpine.data('nbtEditor', (config) => {
                 startEdit('value');
             } else if (event.key === 'F2') {
                 startEdit('name');
+            } else if (event.key === 'Delete' && this.canSave && row) {
+                remove(row);
             } else {
                 return;
             }
@@ -703,6 +883,15 @@ Alpine.data('nbtEditor', (config) => {
 
         collapseAll() {
             setAllExpanded(false);
+        },
+
+        closeMenu() {
+            this.menu = null;
+        },
+
+        runMenuItem(item) {
+            this.closeMenu();
+            item.run();
         },
 
         panelName() {
