@@ -17,6 +17,7 @@ return [
         'collapse_all' => 'Alles einklappen',
         'read_only' => 'Nur lesen',
         'unsaved_badge' => 'Ungespeicherte Änderungen',
+        'unsaved' => 'Es gibt ungespeicherte Änderungen. Trotzdem verlassen?',
         'no_name' => '(ohne Namen)',
         'name' => 'Name',
         'value' => 'Wert',

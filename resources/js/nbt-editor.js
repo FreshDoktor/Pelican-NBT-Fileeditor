@@ -508,6 +508,18 @@ Alpine.data('nbtEditor', (config) => {
         }
     }
 
+    const leaveWarning = (event) => {
+        if (ui.dirty) {
+            event.preventDefault();
+        }
+    };
+
+    const leaveConfirmation = (event) => {
+        if (ui.dirty && !window.confirm(S.unsaved)) {
+            event.preventDefault();
+        }
+    };
+
     return {
         S,
         state: 'loading', // loading, ready, error
@@ -525,6 +537,9 @@ Alpine.data('nbtEditor', (config) => {
 
         async init() {
             ui = this;
+
+            window.addEventListener('beforeunload', leaveWarning);
+            document.addEventListener('livewire:navigate', leaveConfirmation);
 
             try {
                 const file = await $wire.openFile();
@@ -571,6 +586,8 @@ Alpine.data('nbtEditor', (config) => {
 
         destroy() {
             observer?.disconnect();
+            window.removeEventListener('beforeunload', leaveWarning);
+            document.removeEventListener('livewire:navigate', leaveConfirmation);
         },
 
         onScroll() {

@@ -17,6 +17,7 @@ return [
         'collapse_all' => 'Collapse all',
         'read_only' => 'Read only',
         'unsaved_badge' => 'Unsaved changes',
+        'unsaved' => 'There are unsaved changes. Leave anyway?',
         'no_name' => '(no name)',
         'name' => 'Name',
         'value' => 'Value',
