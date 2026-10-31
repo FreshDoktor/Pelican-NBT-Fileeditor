@@ -461,6 +461,41 @@ const Nbt = (() => {
         return type === FLOAT ? Math.fround(value) : value;
     }
 
+    const SUFFIXES = { [BYTE]: 'b', [SHORT]: 's', [LONG]: 'L', [FLOAT]: 'f', [DOUBLE]: 'd' };
+
+    const quote = (text) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')}"`;
+
+    const formatKey = (name) => (/^[A-Za-z0-9._+-]+$/.test(name) ? name : quote(name));
+
+    /** @param {number} [indent] spaces per level, everything on one line without it */
+    function stringify(tag, indent = 0, level = 0) {
+        const pad = indent ? ' '.repeat(indent * (level + 1)) : '';
+        const close = indent ? ' '.repeat(indent * level) : '';
+        const lineBreak = indent ? '\n' : '';
+        const join = (items, open, end) => (items.length ? `${open}${lineBreak}${items.map((item) => pad + item).join(`,${lineBreak}`)}${lineBreak}${close}${end}` : open + end);
+
+        if (tag.type === COMPOUND) {
+            return join(tag.value.map((child) => `${formatKey(child.name)}:${indent ? ' ' : ''}${stringify(child, indent, level + 1)}`), '{', '}');
+        }
+
+        if (tag.type === LIST) {
+            return join(tag.value.map((element) => stringify(element, indent, level + 1)), '[', ']');
+        }
+
+        if (isArray(tag.type)) {
+            const { element, prefix } = ARRAYS[tag.type];
+            const suffix = SUFFIXES[element] ?? '';
+
+            return `[${prefix};${Array.from(tag.value, (value) => `${value}${suffix}`).join(',')}]`;
+        }
+
+        if (tag.type === STRING) {
+            return quote(tag.value);
+        }
+
+        return `${formatNumber(tag.type, tag.value)}${SUFFIXES[tag.type] ?? ''}`;
+    }
+
     return {
         END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY, LONG_ARRAY,
         ARRAYS,
@@ -468,6 +503,7 @@ const Nbt = (() => {
         isArray, isContainer, isInteger, isNumber,
         read, write, parse, serialize, detectCompression,
         formatNumber, parseNumber,
+        stringify,
     };
 })();
 
