@@ -6,6 +6,7 @@
 
 const ROW_HEIGHT = 28; // same as .nbt-row
 const OVERSCAN = 12; // rows drawn outside of the view, so scrolling doesn't show gaps
+const MAX_UNDO = 500;
 
 const TYPE_LABELS = {
     [Nbt.BYTE]: 'B', [Nbt.SHORT]: 'S', [Nbt.INT]: 'I', [Nbt.LONG]: 'L', [Nbt.FLOAT]: 'F', [Nbt.DOUBLE]: 'D',
@@ -33,6 +34,12 @@ Alpine.data('nbtEditor', (config) => {
     let rows = [];
     let expanded = new WeakSet();
     let selection = null; // { tag } or, for an entry of an array, { array, index }
+    let editing = null; // { field: 'name' | 'value', input }
+    let undoStack = [];
+    let redoStack = [];
+    let nextCommand = 1;
+    let baseCommand = 0; // the last command that fell off the undo stack
+    let savedCommand = 0;
     let observer = null;
     let ui = null;
 
@@ -119,9 +126,34 @@ Alpine.data('nbtEditor', (config) => {
         return node;
     }
 
+    function renderInput(row, field, value) {
+        const input = element('input', 'nbt-input');
+
+        input.value = value;
+        input.spellcheck = false;
+        input.setAttribute('aria-label', field === 'name' ? S.name : S.value);
+        input.addEventListener('click', (event) => event.stopPropagation());
+        input.addEventListener('keydown', (event) => {
+            event.stopPropagation();
+
+            if (event.key === 'Enter') {
+                finishEdit(true);
+            } else if (event.key === 'Escape') {
+                finishEdit(false);
+            }
+        });
+        input.addEventListener('blur', () => finishEdit(true));
+
+        editing.input = input;
+
+        return input;
+    }
+
     function renderRow(row, index) {
         const node = element('div', 'nbt-row');
         const selected = isSelected(row);
+        const editingName = selected && editing?.field === 'name';
+        const editingValue = selected && editing?.field === 'value';
 
         node.dataset.index = index;
         node.classList.toggle('nbt-selected', selected);
@@ -139,7 +171,9 @@ Alpine.data('nbtEditor', (config) => {
                 element('span', 'nbt-caret-space'),
                 element('span', `nbt-badge nbt-t-${type}`, TYPE_LABELS[type]),
                 element('span', 'nbt-index', row.index),
-                element('span', 'nbt-value nbt-v-number', String(row.array.value[row.index])),
+                editingValue
+                    ? renderInput(row, 'value', String(row.array.value[row.index]))
+                    : element('span', 'nbt-value nbt-v-number', String(row.array.value[row.index])),
             );
         } else {
             const { tag } = row;
@@ -159,16 +193,22 @@ Alpine.data('nbtEditor', (config) => {
 
             node.append(element('span', `nbt-badge nbt-t-${tag.type}`, TYPE_LABELS[tag.type]));
 
-            if (tag.name !== null) {
+            if (editingName) {
+                node.append(renderInput(row, 'name', tag.name ?? ''));
+            } else if (tag.name !== null) {
                 // Most files leave the root without a name.
                 node.append(element('span', 'nbt-name', tag.name === '' ? (row.parent ? S.no_name : config.fileName) : tag.name));
             } else {
                 node.append(element('span', 'nbt-index', row.index));
             }
 
-            const [text, className] = describe(tag);
+            if (editingValue) {
+                node.append(renderInput(row, 'value', tag.type === Nbt.STRING ? tag.value : Nbt.formatNumber(tag.type, tag.value)));
+            } else {
+                const [text, className] = describe(tag);
 
-            node.append(element('span', `nbt-value ${className}`, text));
+                node.append(element('span', `nbt-value ${className}`, text));
+            }
         }
 
         return node;
@@ -184,6 +224,13 @@ Alpine.data('nbtEditor', (config) => {
 
         ui.$refs.content.style.transform = `translateY(${first * ROW_HEIGHT}px)`;
         ui.$refs.content.replaceChildren(...rows.slice(first, last).map((row, offset) => renderRow(row, first + offset)));
+
+        if (editing?.input && !editing.input.isConnected) {
+            editing = null;
+        } else if (editing?.input && document.activeElement !== editing.input) {
+            editing.input.focus();
+            editing.input.select();
+        }
     }
 
     function scrollToRow(index) {
@@ -239,6 +286,7 @@ Alpine.data('nbtEditor', (config) => {
             multiline: type === Nbt.STRING,
             value: !scalar ? '' : row.array ? String(row.array.value[row.index]) : tag.type === Nbt.STRING ? tag.value : Nbt.formatNumber(tag.type, tag.value),
             summary: scalar ? '' : describe(tag)[0],
+            error: '',
         };
     }
 
@@ -257,6 +305,120 @@ Alpine.data('nbtEditor', (config) => {
 
     function selectRow(row) {
         select(row.array ? { array: row.array, index: row.index } : { tag: row.tag });
+    }
+
+    const topCommand = () => undoStack.at(-1)?.id ?? baseCommand;
+
+    function afterChange() {
+        ui.dirty = topCommand() !== savedCommand;
+        ui.canUndo = undoStack.length > 0;
+        ui.canRedo = redoStack.length > 0;
+        refresh();
+    }
+
+    function run(redo, undo) {
+        redo();
+
+        undoStack.push({ id: nextCommand++, redo, undo });
+        redoStack = [];
+
+        if (undoStack.length > MAX_UNDO) {
+            baseCommand = undoStack.shift().id;
+        }
+
+        afterChange();
+    }
+
+    function setField(tag, field, value) {
+        const before = tag[field];
+
+        run(() => { tag[field] = value; }, () => { tag[field] = before; });
+    }
+
+    function parseValue(row, text) {
+        if (row.array) {
+            return Nbt.parseNumber(Nbt.ARRAYS[row.array.type].element, text);
+        }
+
+        return row.tag.type === Nbt.STRING ? text : Nbt.parseNumber(row.tag.type, text);
+    }
+
+    function applyValue(row, text) {
+        const value = parseValue(row, text);
+
+        if (row.array) {
+            const before = row.array.value[row.index];
+
+            if (before !== value) {
+                run(() => { row.array.value[row.index] = value; }, () => { row.array.value[row.index] = before; });
+            }
+        } else if (!Object.is(row.tag.value, value)) {
+            setField(row.tag, 'value', value);
+        }
+    }
+
+    function applyName(row, name) {
+        if (row.parent.value.some((other) => other !== row.tag && other.name === name)) {
+            throw new Nbt.NbtError('duplicate_name', { name });
+        }
+
+        if (row.tag.name !== name) {
+            setField(row.tag, 'name', name);
+        }
+    }
+
+    function startEdit(field) {
+        const row = selectedRow();
+
+        if (!row || !ui.canSave) {
+            return;
+        }
+
+        if (field === 'name' && (row.array || !ui.detail?.hasName)) {
+            return;
+        }
+
+        if (field === 'value') {
+            if (!ui.detail?.hasValue) {
+                return;
+            }
+
+            // A line of text can't hold line breaks, the panel can.
+            if (row.tag?.type === Nbt.STRING && row.tag.value.includes('\n')) {
+                ui.$refs.panelValue?.focus();
+
+                return;
+            }
+        }
+
+        editing = { field };
+        render();
+    }
+
+    function finishEdit(apply) {
+        if (!editing) {
+            return;
+        }
+
+        const { field, input } = editing;
+        const row = selectedRow();
+
+        editing = null;
+
+        if (apply && row && input) {
+            try {
+                if (field === 'name') {
+                    applyName(row, input.value);
+                } else {
+                    applyValue(row, input.value);
+                }
+            } catch (error) {
+                notify(S.invalid_value, errorText(error), 'danger');
+            }
+        }
+
+        render();
+        ui.$refs.viewport.focus({ preventScroll: true });
     }
 
     function moveSelection(delta) {
@@ -315,6 +477,9 @@ Alpine.data('nbtEditor', (config) => {
         listUrl: config.listUrl,
         fileSize: 0,
         canSave: false,
+        dirty: false,
+        canUndo: false,
+        canRedo: false,
         detail: null,
 
         async init() {
@@ -339,6 +504,7 @@ Alpine.data('nbtEditor', (config) => {
                 document_ = await Nbt.parse(new Uint8Array(await response.arrayBuffer()));
 
                 this.fileSize = file.size;
+                this.canSave = file.canSave;
 
                 expanded.add(document_.root);
                 selection = { tag: document_.root };
@@ -366,6 +532,10 @@ Alpine.data('nbtEditor', (config) => {
         },
 
         onScroll() {
+            if (editing) {
+                finishEdit(true);
+            }
+
             render();
         },
 
@@ -386,6 +556,21 @@ Alpine.data('nbtEditor', (config) => {
                 toggle(row.tag);
             } else {
                 selectRow(row);
+
+                // A dblclick event never reaches the row: the first click draws it anew.
+                if (event.detail === 2) {
+                    this.onDoubleClick(row, event.target);
+                }
+            }
+        },
+
+        onDoubleClick(row, target) {
+            if (row.tag && isExpandable(row.tag)) {
+                toggle(row.tag);
+            } else if (target.closest('.nbt-name')) {
+                startEdit('name');
+            } else {
+                startEdit('value');
             }
         },
 
@@ -414,6 +599,10 @@ Alpine.data('nbtEditor', (config) => {
                 if (parent) {
                     select({ tag: parent });
                 }
+            } else if (event.key === 'Enter' && row) {
+                startEdit('value');
+            } else if (event.key === 'F2') {
+                startEdit('name');
             } else {
                 return;
             }
@@ -427,6 +616,22 @@ Alpine.data('nbtEditor', (config) => {
 
         collapseAll() {
             setAllExpanded(false);
+        },
+
+        panelName() {
+            this.applyPanel(() => applyName(selectedRow(), this.detail.name));
+        },
+
+        panelValue() {
+            this.applyPanel(() => applyValue(selectedRow(), this.detail.value));
+        },
+
+        applyPanel(apply) {
+            try {
+                apply();
+            } catch (error) {
+                this.detail.error = errorText(error);
+            }
         },
 
         copyPath() {

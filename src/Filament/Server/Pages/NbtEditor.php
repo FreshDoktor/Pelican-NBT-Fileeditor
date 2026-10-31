@@ -57,6 +57,14 @@ class NbtEditor extends Page
         return app(NbtFileService::class);
     }
 
+    public function canSave(): bool
+    {
+        $server = $this->getServer();
+
+        // The upload link works for the whole server, the file manager asks for this permission as well.
+        return user()?->can(SubuserPermission::FileUpdate, $server) && user()->can(SubuserPermission::FileCreate, $server);
+    }
+
     /**
      * Link to the file and what the editor has to know about it.
      *
@@ -88,6 +96,7 @@ class NbtEditor extends Page
         return [
             ...$file,
             'url' => $this->service()->getDownloadLink($server, user(), $this->path),
+            'canSave' => $this->canSave(),
         ];
     }
 

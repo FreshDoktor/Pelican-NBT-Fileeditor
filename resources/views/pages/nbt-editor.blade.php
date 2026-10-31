@@ -33,6 +33,7 @@
             .nbt-v-muted { color: var(--nbt-muted); font-style: italic; }
             .nbt-v-string { color: var(--nbt-string); }
             .nbt-v-number { color: var(--nbt-int); }
+            .nbt-input { height: 22px; min-width: 12rem; padding: 0 0.25rem; border: 1px solid rgb(59, 130, 246); border-radius: 0.25rem; background: var(--nbt-surface); color: inherit; font: inherit; outline: none; user-select: text; }
             .nbt-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
             .nbt-side h3 { font-weight: 600; font-size: 0.875rem; }
             .nbt-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
@@ -67,6 +68,7 @@
                 <span class="nbt-spacer"></span>
 
                 <span class="nbt-muted" x-text="fileName + ' · ' + formatBytes(fileSize)"></span>
+                <span class="nbt-muted" x-show="!canSave" x-text="S.read_only"></span>
             </div>
 
             <div class="nbt-body">
@@ -84,19 +86,20 @@
                             <label class="nbt-field" x-show="detail.hasName">
                                 <span x-text="S.name"></span>
                                 <x-filament::input.wrapper>
-                                    <x-filament::input type="text" spellcheck="false" x-model="detail.name" x-bind:disabled="!canSave" />
+                                    <x-filament::input type="text" spellcheck="false" x-model="detail.name" x-bind:disabled="!canSave" x-on:change="panelName()" />
                                 </x-filament::input.wrapper>
                             </label>
 
                             <label class="nbt-field" x-show="detail.hasValue">
                                 <span x-text="S.value"></span>
-                                <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave"></textarea>
+                                <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave" x-on:change="panelValue()"></textarea>
                                 <x-filament::input.wrapper x-show="!detail.multiline">
-                                    <x-filament::input type="text" spellcheck="false" x-model="detail.value" x-bind:disabled="!canSave" />
+                                    <x-filament::input type="text" spellcheck="false" x-model="detail.value" x-bind:disabled="!canSave" x-on:change="panelValue()" />
                                 </x-filament::input.wrapper>
                             </label>
 
                             <span class="nbt-muted" x-show="detail.summary" x-text="detail.summary"></span>
+                            <span class="nbt-error" x-show="detail.error" x-text="detail.error"></span>
                         </div>
                     </template>
                 </aside>

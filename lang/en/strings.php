@@ -9,6 +9,7 @@ return [
         'back' => 'Back to the files',
         'expand_all' => 'Expand all',
         'collapse_all' => 'Collapse all',
+        'read_only' => 'Read only',
         'no_name' => '(no name)',
         'name' => 'Name',
         'value' => 'Value',
@@ -32,6 +33,7 @@ return [
         ],
         'copied' => 'Copied',
         'copy_path' => 'Copy path',
+        'invalid_value' => 'Not changed',
         'errors' => [
             'at_line' => ':text (line :line)',
             'load_failed' => 'The file could not be loaded. Is the node reachable? The browser console names the cause.',
@@ -44,6 +46,10 @@ return [
             'unexpected_end' => 'the file ends too early',
             'nested_too_deeply' => 'It is nested too deeply',
             'unknown_type' => 'it holds an unknown tag type (:type)',
+            'not_whole_number' => 'That is not a whole number',
+            'not_a_number' => 'That is not a number',
+            'out_of_range' => 'It has to be between :min and :max',
+            'duplicate_name' => 'There already is a tag named ":name"',
         ],
     ],
 ];

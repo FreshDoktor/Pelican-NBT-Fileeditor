@@ -9,6 +9,7 @@ return [
         'back' => 'Zurück zu den Dateien',
         'expand_all' => 'Alles aufklappen',
         'collapse_all' => 'Alles einklappen',
+        'read_only' => 'Nur lesen',
         'no_name' => '(ohne Namen)',
         'name' => 'Name',
         'value' => 'Wert',
@@ -32,6 +33,7 @@ return [
         ],
         'copied' => 'Kopiert',
         'copy_path' => 'Pfad kopieren',
+        'invalid_value' => 'Nicht geändert',
         'errors' => [
             'at_line' => ':text (Zeile :line)',
             'load_failed' => 'Die Datei konnte nicht geladen werden. Ist der Node erreichbar? Die Browser-Konsole nennt die Ursache.',
@@ -44,6 +46,10 @@ return [
             'unexpected_end' => 'die Datei endet zu früh',
             'nested_too_deeply' => 'Sie ist zu tief verschachtelt',
             'unknown_type' => 'sie enthält einen unbekannten Tag-Typ (:type)',
+            'not_whole_number' => 'Das ist keine ganze Zahl',
+            'not_a_number' => 'Das ist keine Zahl',
+            'out_of_range' => 'Der Wert muss zwischen :min und :max liegen',
+            'duplicate_name' => 'Es gibt schon einen Tag namens ":name"',
         ],
     ],
 ];
