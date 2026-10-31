@@ -27,6 +27,19 @@ function sample() {
     };
 }
 
+// SNBT has no way to say which type an empty list holds, everything else has to come back.
+function emptyListsUntyped(tag) {
+    if (Nbt.isContainer(tag.type)) {
+        tag.value.forEach(emptyListsUntyped);
+    }
+
+    if (tag.type === Nbt.LIST && tag.value.length === 0) {
+        tag.elementType = Nbt.END;
+    }
+
+    return tag;
+}
+
 test('binary roundtrip keeps every byte', () => {
     const bytes = Nbt.write(sample());
 
@@ -68,6 +81,32 @@ test('refuses files that are no NBT', async () => {
 
 test('refuses a list that claims more elements than the file has', () => {
     assert.throws(() => Nbt.read(new Uint8Array([9, 0, 0, 1, 0x7f, 0xff, 0xff, 0xff])), Nbt.NbtError);
+});
+
+test('SNBT roundtrip keeps types and values', () => {
+    const expected = emptyListsUntyped(sample().root).value;
+
+    for (const indent of [0, 2]) {
+        assert.deepEqual(Nbt.parseSnbt(Nbt.stringify(sample().root, indent)).value, expected);
+    }
+});
+
+test('SNBT syntax', () => {
+    const parsed = Nbt.parseSnbt(`{ a: 1b, 'quo"ted': "x\\ny", flag: true, word: minecraft:stone, list: [1s, 2s], ints: [I; 1, 2], f: 1.5f, d: 2.5, l: 5L }`.replace('minecraft:stone', '"minecraft:stone"'));
+    const byName = Object.fromEntries(parsed.value.map((tag) => [tag.name, tag]));
+
+    assert.equal(byName.a.type, Nbt.BYTE);
+    assert.equal(byName['quo"ted'].value, 'x\ny');
+    assert.equal(byName.flag.value, 1);
+    assert.equal(byName.list.elementType, Nbt.SHORT);
+    assert.deepEqual(byName.ints.value, Int32Array.of(1, 2));
+    assert.equal(byName.f.type, Nbt.FLOAT);
+    assert.equal(byName.d.type, Nbt.DOUBLE);
+    assert.equal(byName.l.value, 5n);
+
+    for (const broken of ['{a:1', '[1, "x"]', '{a 1}', '{a:1} x', '[B; 1000]', '200b']) {
+        assert.throws(() => Nbt.parseSnbt(broken), Nbt.NbtError, broken);
+    }
 });
 
 test('numbers are validated and floats shown short', () => {
