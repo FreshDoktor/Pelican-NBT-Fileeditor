@@ -728,6 +728,41 @@ const Nbt = (() => {
         return new SnbtParser(text).document();
     }
 
+    /** A value of a new tag of this type. */
+    function createTag(type, name = null, elementType = END) {
+        const tag = { type, name };
+
+        if (type === LIST) {
+            return { ...tag, value: [], elementType };
+        }
+
+        if (type === COMPOUND) {
+            return { ...tag, value: [] };
+        }
+
+        if (isArray(type)) {
+            return { ...tag, value: new ARRAYS[type].array(0) };
+        }
+
+        if (type === STRING) {
+            return { ...tag, value: '' };
+        }
+
+        return { ...tag, value: type === LONG ? 0n : 0 };
+    }
+
+    function clone(tag) {
+        const copy = { ...tag };
+
+        if (isContainer(tag.type)) {
+            copy.value = tag.value.map(clone);
+        } else if (isArray(tag.type)) {
+            copy.value = tag.value.slice();
+        }
+
+        return copy;
+    }
+
     return {
         END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY, LONG_ARRAY,
         ARRAYS,
@@ -736,6 +771,7 @@ const Nbt = (() => {
         read, write, parse, serialize, detectCompression,
         formatNumber, parseNumber,
         stringify, parseSnbt,
+        createTag, clone,
     };
 })();
 
