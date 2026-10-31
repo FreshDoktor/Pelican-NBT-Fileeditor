@@ -20,6 +20,7 @@
             .nbt-row { position: relative; display: flex; align-items: center; gap: 0.375rem; height: 28px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; cursor: default; user-select: none; padding-right: 2rem; }
             .nbt-row:hover { background: var(--nbt-hover); }
             .nbt-row.nbt-selected { background: var(--nbt-selected); }
+            .nbt-row.nbt-match .nbt-name { background: rgba(234, 179, 8, 0.3); border-radius: 0.2rem; }
             .nbt-guides { position: absolute; left: 0.75rem; top: 0; bottom: 0; background-image: repeating-linear-gradient(to right, var(--nbt-border) 0 1px, transparent 1px 1.25rem); pointer-events: none; }
             .nbt-caret, .nbt-caret-space { flex: none; width: 1.125rem; text-align: center; }
             .nbt-caret { color: var(--nbt-muted); transition: transform 0.1s; }
@@ -85,6 +86,15 @@
                 <x-filament::icon-button color="gray" icon="tabler-arrow-forward-up" x-show="canSave" x-on:click="redo()" x-bind:disabled="!canRedo" x-bind:title="S.redo" />
                 <x-filament::icon-button color="gray" icon="tabler-arrows-maximize" x-on:click="expandAll()" x-bind:title="S.expand_all" />
                 <x-filament::icon-button color="gray" icon="tabler-arrows-minimize" x-on:click="collapseAll()" x-bind:title="S.collapse_all" />
+
+                <div class="nbt-row-group" style="flex-wrap: nowrap">
+                    <x-filament::input.wrapper prefix-icon="tabler-search">
+                        <x-filament::input type="search" x-ref="search" x-model="query" x-bind:placeholder="S.search" x-on:input.debounce.300ms="search()" x-on:keydown.enter.prevent="nextMatch($event.shiftKey ? -1 : 1)" />
+                    </x-filament::input.wrapper>
+                    <x-filament::icon-button color="gray" icon="tabler-chevron-up" x-show="matchCount > 0" x-on:click="nextMatch(-1)" />
+                    <x-filament::icon-button color="gray" icon="tabler-chevron-down" x-show="matchCount > 0" x-on:click="nextMatch(1)" />
+                    <span class="nbt-muted" x-text="matchText()"></span>
+                </div>
 
                 <span class="nbt-spacer"></span>
 

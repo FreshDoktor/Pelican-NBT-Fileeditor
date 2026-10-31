@@ -49,6 +49,8 @@ Alpine.data('nbtEditor', (config) => {
     let nextCommand = 1;
     let baseCommand = 0; // the last command that fell off the undo stack
     let savedCommand = 0;
+    let matches = [];
+    let matchedTags = new WeakSet();
     let modified = null;
     let observer = null;
     let ui = null;
@@ -202,6 +204,7 @@ Alpine.data('nbtEditor', (config) => {
             }
 
             node.append(element('span', `nbt-badge nbt-t-${tag.type}`, TYPE_LABELS[tag.type]));
+            node.classList.toggle('nbt-match', matchedTags.has(tag));
 
             if (editingName) {
                 node.append(renderInput(row, 'name', tag.name ?? ''));
@@ -335,6 +338,7 @@ Alpine.data('nbtEditor', (config) => {
         ui.dirty = topCommand() !== savedCommand;
         ui.canUndo = undoStack.length > 0;
         ui.canRedo = redoStack.length > 0;
+        clearMatches();
         refresh();
     }
 
@@ -679,6 +683,52 @@ Alpine.data('nbtEditor', (config) => {
         }
     }
 
+    function collectMatches(query) {
+        const needle = query.toLowerCase();
+        const found = [];
+
+        const visit = (tag, trail) => {
+            const value = tag.type === Nbt.STRING ? tag.value : Nbt.isNumber(tag.type) ? Nbt.formatNumber(tag.type, tag.value) : null;
+
+            if (tag.name?.toLowerCase().includes(needle) || value?.toLowerCase().includes(needle)) {
+                found.push({ tag, trail });
+            }
+
+            if (Nbt.isContainer(tag.type)) {
+                const inner = [...trail, tag];
+
+                tag.value.forEach((child) => visit(child, inner));
+            }
+        };
+
+        visit(document_.root, []);
+
+        return found;
+    }
+
+    function clearMatches() {
+        matches = [];
+        matchedTags = new WeakSet();
+
+        if (ui.query) {
+            ui.matchIndex = -1;
+            ui.matchCount = null;
+        }
+    }
+
+    function showMatch(index) {
+        const match = matches[index];
+
+        if (!match) {
+            return;
+        }
+
+        ui.matchIndex = index;
+        match.trail.forEach((tag) => expanded.add(tag));
+        buildRows();
+        select({ tag: match.tag });
+    }
+
     function menuFor(row) {
         const tag = row.tag;
         const canAdd = !row.array && Nbt.isContainer(tag.type);
@@ -818,6 +868,9 @@ Alpine.data('nbtEditor', (config) => {
         canRedo: false,
         saving: false,
         conflict: false,
+        query: '',
+        matchCount: null,
+        matchIndex: -1,
         detail: null,
         menu: null,
         snbt: null,
@@ -1000,6 +1053,9 @@ Alpine.data('nbtEditor', (config) => {
                 event.preventDefault();
                 document.activeElement?.blur();
                 this.save();
+            } else if (key === 'f') {
+                event.preventDefault();
+                this.$refs.search.focus();
             } else if (!isTyping(document.activeElement) && key === 'z') {
                 event.preventDefault();
 
@@ -1023,6 +1079,36 @@ Alpine.data('nbtEditor', (config) => {
 
         collapseAll() {
             setAllExpanded(false);
+        },
+
+        search() {
+            matches = this.query === '' ? [] : collectMatches(this.query);
+            matchedTags = new WeakSet(matches.map((match) => match.tag));
+
+            this.matchCount = this.query === '' ? null : matches.length;
+            this.matchIndex = -1;
+
+            render();
+
+            if (matches.length) {
+                showMatch(0);
+            }
+        },
+
+        nextMatch(delta) {
+            if (this.matchCount === null) {
+                this.search();
+            } else if (matches.length) {
+                showMatch((this.matchIndex + delta + matches.length) % matches.length);
+            }
+        },
+
+        matchText() {
+            if (this.matchCount === null) {
+                return '';
+            }
+
+            return this.matchCount === 0 ? S.no_matches : translate(S.match_of, { index: this.matchIndex + 1, count: this.matchCount });
         },
 
         closeMenu() {
