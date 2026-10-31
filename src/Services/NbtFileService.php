@@ -22,6 +22,9 @@ use Illuminate\Http\Client\RequestException;
  */
 class NbtFileService
 {
+    // Suffixes of the copies a file is replaced with, so it is never only half written.
+    protected const NEW_SUFFIX = '.nbteditor-new';
+
     // Minutes a link handed to the browser stays valid.
     protected const LINK_MINUTES = 15;
 
@@ -99,6 +102,29 @@ class NbtFileService
             ->handle($server->node, $user->id.$server->uuid);
 
         return $server->node->getConnectionAddress().'/download/file?token='.$token->toString();
+    }
+
+    /**
+     * Link the browser uploads a saved file with, the same kind the file manager uses.
+     */
+    public function getUploadLink(Server $server, User $user): string
+    {
+        $token = app(NodeJWTService::class)
+            ->setExpiresAt(CarbonImmutable::now()->addMinutes(self::LINK_MINUTES))
+            ->setScopes(NodeJwtScope::FileUpload)
+            ->setUser($user)
+            ->setClaims(['server_uuid' => $server->uuid])
+            ->handle($server->node, $user->id.$server->uuid);
+
+        return $server->node->getConnectionAddress().'/upload/file?token='.$token->toString();
+    }
+
+    /**
+     * Name of the copy the browser uploads a saved file to.
+     */
+    public function getUploadName(string $path): string
+    {
+        return basename($path).self::NEW_SUFFIX;
     }
 
     public function directoryOf(string $path): string
