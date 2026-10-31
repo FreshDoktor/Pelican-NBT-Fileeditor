@@ -25,6 +25,8 @@ class NbtFileService
     // Suffixes of the copies a file is replaced with, so it is never only half written.
     protected const NEW_SUFFIX = '.nbteditor-new';
 
+    protected const OLD_SUFFIX = '.nbteditor-old';
+
     // Minutes a link handed to the browser stays valid.
     protected const LINK_MINUTES = 15;
 
@@ -132,5 +134,60 @@ class NbtFileService
         $directory = dirname($path);
 
         return $directory === '.' ? '/' : $directory;
+    }
+
+    /**
+     * Swap a file for the copy the browser uploaded, without a moment in which it is half written.
+     * The size tells whether the upload arrived in one piece.
+     *
+     * @return bool whether the file was replaced
+     */
+    public function replaceWithUpload(Server $server, string $path, int $size): bool
+    {
+        $repository = app(DaemonFileRepository::class)->setServer($server);
+        $directory = $this->directoryOf($path);
+        $name = basename($path);
+        $new = $this->getUploadName($path);
+        $old = $name.self::OLD_SUFFIX;
+
+        if (($this->getFileInfo($server, "$directory/$new")['size'] ?? null) !== $size) {
+            $this->deleteQuietly($server, $directory, $new);
+
+            return false;
+        }
+
+        // The daemon doesn't overwrite on renames, so a copy left behind by an earlier attempt has to go first.
+        $this->deleteQuietly($server, $directory, $old);
+
+        $repository->renameFiles($directory, [['from' => $name, 'to' => $old]]);
+
+        try {
+            $repository->renameFiles($directory, [['from' => $new, 'to' => $name]]);
+        } catch (Exception $exception) {
+            $repository->renameFiles($directory, [['from' => $old, 'to' => $name]]);
+
+            throw $exception;
+        }
+
+        $this->deleteQuietly($server, $directory, $old);
+
+        return true;
+    }
+
+    /**
+     * Remove what a save that went wrong left behind.
+     */
+    public function discardUpload(Server $server, string $path): void
+    {
+        $this->deleteQuietly($server, $this->directoryOf($path), $this->getUploadName($path));
+    }
+
+    protected function deleteQuietly(Server $server, string $directory, string $name): void
+    {
+        try {
+            app(DaemonFileRepository::class)->setServer($server)->deleteFiles($directory, [$name]);
+        } catch (RequestException) {
+            // Not there.
+        }
     }
 }
