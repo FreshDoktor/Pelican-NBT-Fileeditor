@@ -101,6 +101,69 @@ class NbtEditor extends Page
     }
 
     /**
+     * Where the browser uploads a saved file to.
+     *
+     * @param  string|null  $modified  last change of the file when it was loaded, null to overwrite it whatever happened since
+     * @return array{failed?: bool, conflict?: bool, url?: string, directory?: string, name?: string}
+     */
+    #[Renderless]
+    public function prepareSave(?string $modified): array
+    {
+        $server = $this->getServer();
+
+        abort_unless($this->canSave(), 403);
+
+        try {
+            if ($modified !== null && ($this->service()->getFileInfo($server, $this->path)['modified'] ?? null) !== $modified) {
+                return ['conflict' => true];
+            }
+        } catch (Exception $exception) {
+            report($exception);
+
+            return ['failed' => true];
+        }
+
+        return [
+            'url' => $this->service()->getUploadLink($server, user()),
+            'directory' => $this->service()->directoryOf($this->path),
+            'name' => $this->service()->getUploadName($this->path),
+        ];
+    }
+
+    /**
+     * Swap the file for the copy the browser uploaded.
+     *
+     * @return array{ok: bool, modified?: string}
+     */
+    #[Renderless]
+    public function finishSave(int $size): array
+    {
+        $server = $this->getServer();
+
+        abort_unless($this->canSave(), 403);
+
+        try {
+            if (!$this->service()->replaceWithUpload($server, $this->path, $size)) {
+                return ['ok' => false];
+            }
+        } catch (Exception $exception) {
+            report($exception);
+
+            return ['ok' => false];
+        }
+
+        return ['ok' => true, 'modified' => $this->service()->getFileInfo($server, $this->path)['modified'] ?? ''];
+    }
+
+    #[Renderless]
+    public function abortSave(): void
+    {
+        abort_unless($this->canSave(), 403);
+
+        $this->service()->discardUpload($this->getServer(), $this->path);
+    }
+
+    /**
      * Texts and settings of the editor, handed to its script.
      *
      * @return array<string, mixed>

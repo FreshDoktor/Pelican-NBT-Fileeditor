@@ -9,6 +9,7 @@
             .nbt-row-group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
             .nbt-spacer { flex: 1; }
             .nbt-muted { color: var(--nbt-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+            .nbt-dirty { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: rgb(234, 179, 8); }
             .nbt-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 0.75rem; }
             @media (max-width: 1024px) { .nbt-body { grid-template-columns: minmax(0, 1fr); } }
             .nbt-card { border: 1px solid var(--nbt-border); border-radius: 0.75rem; padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
@@ -40,6 +41,10 @@
             .nbt-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; word-break: break-all; text-align: left; color: var(--nbt-muted); }
             .nbt-textarea { width: 100%; min-height: 8rem; padding: 0.5rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: transparent; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; resize: vertical; }
             .nbt-error { color: rgb(239, 68, 68); font-size: 0.8125rem; }
+            .nbt-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); padding: 1rem; }
+            .nbt-dialog { max-width: 48rem; width: 100%; max-height: 90vh; border-radius: 0.75rem; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.875rem; background: var(--nbt-surface); }
+            .nbt-dialog h2 { font-weight: 600; font-size: 1.125rem; }
+            .nbt-dialog .nbt-textarea { min-height: 50vh; white-space: pre; }
         </style>
 
         <div x-show="state === 'loading'" class="nbt-row-group nbt-muted">
@@ -58,6 +63,9 @@
 
         <div x-show="state === 'ready'" x-cloak class="nbt-layout">
             <div class="nbt-row-group">
+                <x-filament::button icon="tabler-device-floppy" x-show="canSave" x-on:click="save()" x-bind:disabled="!dirty || saving">
+                    <span x-text="saving ? S.saving : S.save"></span>
+                </x-filament::button>
                 <x-filament::button color="gray" icon="tabler-arrow-left" tag="a" x-bind:href="listUrl">
                     <span x-text="S.back"></span>
                 </x-filament::button>
@@ -69,6 +77,7 @@
 
                 <span class="nbt-spacer"></span>
 
+                <span class="nbt-dirty" x-show="dirty" x-bind:title="S.unsaved_badge"></span>
                 <span class="nbt-muted" x-text="fileName + ' · ' + formatBytes(fileSize)"></span>
                 <span class="nbt-muted" x-show="!canSave" x-text="S.read_only"></span>
             </div>
@@ -105,6 +114,21 @@
                         </div>
                     </template>
                 </aside>
+            </div>
+        </div>
+
+        <div class="nbt-overlay" x-show="conflict" x-cloak>
+            <div class="nbt-dialog" style="max-width: 32rem">
+                <h2 x-text="S.conflict_title"></h2>
+                <span class="nbt-muted" x-text="S.conflict_body"></span>
+                <div class="nbt-row-group" style="justify-content: flex-end">
+                    <x-filament::button color="gray" x-on:click="conflict = false">
+                        <span x-text="S.cancel"></span>
+                    </x-filament::button>
+                    <x-filament::button color="danger" x-on:click="save(true)">
+                        <span x-text="S.overwrite"></span>
+                    </x-filament::button>
+                </div>
             </div>
         </div>
     </div>

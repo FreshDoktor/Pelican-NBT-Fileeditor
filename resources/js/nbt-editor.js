@@ -44,6 +44,7 @@ Alpine.data('nbtEditor', (config) => {
     let nextCommand = 1;
     let baseCommand = 0; // the last command that fell off the undo stack
     let savedCommand = 0;
+    let modified = null;
     let observer = null;
     let ui = null;
 
@@ -493,6 +494,20 @@ Alpine.data('nbtEditor', (config) => {
         return selectedIndex() >= 0;
     }
 
+    async function upload(target, bytes) {
+        const url = new URL(target.url);
+        const body = new FormData();
+
+        url.searchParams.append('directory', target.directory);
+        body.append('files', new File([bytes], target.name));
+
+        const response = await fetch(url, { method: 'POST', body });
+
+        if (!response.ok) {
+            throw new Error(`Upload failed with status ${response.status}`);
+        }
+    }
+
     return {
         S,
         state: 'loading', // loading, ready, error
@@ -504,6 +519,8 @@ Alpine.data('nbtEditor', (config) => {
         dirty: false,
         canUndo: false,
         canRedo: false,
+        saving: false,
+        conflict: false,
         detail: null,
 
         async init() {
@@ -526,6 +543,7 @@ Alpine.data('nbtEditor', (config) => {
                 }
 
                 document_ = await Nbt.parse(new Uint8Array(await response.arrayBuffer()));
+                modified = file.modified;
 
                 this.fileSize = file.size;
                 this.canSave = file.canSave;
@@ -641,7 +659,11 @@ Alpine.data('nbtEditor', (config) => {
 
             const key = event.key.toLowerCase();
 
-            if (!isTyping(document.activeElement) && key === 'z') {
+            if (key === 's') {
+                event.preventDefault();
+                document.activeElement?.blur();
+                this.save();
+            } else if (!isTyping(document.activeElement) && key === 'z') {
                 event.preventDefault();
 
                 if (event.shiftKey) {
@@ -685,6 +707,62 @@ Alpine.data('nbtEditor', (config) => {
         copyPath() {
             navigator.clipboard?.writeText(this.detail.path).catch(() => {});
             notify(S.copied, null, 'success');
+        },
+
+        async save(overwrite = false) {
+            this.conflict = false;
+
+            if (this.saving || !this.dirty || !this.canSave) {
+                return;
+            }
+
+            this.saving = true;
+
+            const saved = topCommand();
+            let uploaded = false;
+
+            try {
+                const bytes = await Nbt.serialize(document_);
+                const target = await $wire.prepareSave(overwrite ? null : modified);
+
+                if (target.conflict) {
+                    this.conflict = true;
+
+                    return;
+                }
+
+                if (target.failed) {
+                    notify(S.save_failed, S.errors.node_unreachable, 'danger');
+
+                    return;
+                }
+
+                uploaded = true;
+                await upload(target, bytes);
+
+                const result = await $wire.finishSave(bytes.length);
+
+                if (!result.ok) {
+                    throw new Error('The uploaded file could not be swapped in');
+                }
+
+                uploaded = false;
+                modified = result.modified;
+                savedCommand = saved;
+
+                this.fileSize = bytes.length;
+                this.dirty = topCommand() !== savedCommand;
+
+                notify(S.saved, this.fileName, 'success');
+            } catch (error) {
+                notify(S.save_failed, errorText(error), 'danger');
+
+                if (uploaded) {
+                    await $wire.abortSave().catch(() => {});
+                }
+            } finally {
+                this.saving = false;
+            }
         },
 
         formatBytes,
