@@ -9,6 +9,7 @@ use App\Filament\Server\Resources\Files\Pages\ListFiles;
 use App\Filament\Server\Resources\Files\Pages\SearchFiles;
 use App\Models\File;
 use App\Models\Server;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -74,5 +75,14 @@ class MinecraftNbtEditorPluginProvider extends ServiceProvider
         if ($column instanceof TextColumn) {
             $column->icon(fn (File $file) => $opensInEditor($file) ? TablerIcon::FileCode : $file->getIcon());
         }
+
+        $table->recordActions([
+            Action::make('nbt_edit')
+                ->label(trans('minecraft-nbt-editor::strings.open_action'))
+                ->icon(TablerIcon::FileCode)
+                ->visible($opensInEditor)
+                ->url(fn (File $file) => NbtEditor::getUrl(['path' => $pathOf($file)])),
+            ...$table->getRecordActions(),
+        ]);
     }
 }

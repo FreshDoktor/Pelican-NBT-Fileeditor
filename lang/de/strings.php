@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'open_action' => 'Im NBT-Editor öffnen',
+
     // Texte des Editors, die sein Skript nutzt.
     'editor' => [
         'loading' => 'Datei wird geladen…',
