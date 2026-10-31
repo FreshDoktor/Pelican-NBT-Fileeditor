@@ -299,6 +299,7 @@ Alpine.data('nbtEditor', (config) => {
             path: pathOf(row),
             type,
             typeName: typeName(type),
+            canConvert: !row.array && Nbt.isNumber(type) && row.parent?.type === Nbt.COMPOUND,
             hasName: !row.array && tag.name !== null && row.parent !== null,
             name: row.array ? '' : tag.name ?? '',
             hasValue: Boolean(scalar),
@@ -593,6 +594,22 @@ Alpine.data('nbtEditor', (config) => {
         run(swap, swap);
     }
 
+    function convert(row, type) {
+        const { tag } = row;
+        const { type: oldType, value: oldValue } = tag;
+        let value;
+
+        if (Nbt.isInteger(type)) {
+            const whole = typeof oldValue === 'bigint' ? oldValue : BigInt(Number.isFinite(oldValue) ? Math.trunc(oldValue) : 0);
+
+            value = Nbt.parseNumber(type, String(whole));
+        } else {
+            value = type === Nbt.FLOAT ? Math.fround(Number(oldValue)) : Number(oldValue);
+        }
+
+        run(() => { tag.type = type; tag.value = value; }, () => { tag.type = oldType; tag.value = oldValue; });
+    }
+
     function menuFor(row) {
         const tag = row.tag;
         const canAdd = !row.array && Nbt.isContainer(tag.type);
@@ -726,6 +743,7 @@ Alpine.data('nbtEditor', (config) => {
         conflict: false,
         detail: null,
         menu: null,
+        numberTypes: [Nbt.BYTE, Nbt.SHORT, Nbt.INT, Nbt.LONG, Nbt.FLOAT, Nbt.DOUBLE].map((type) => ({ type, label: typeName(type) })),
 
         async init() {
             ui = this;
@@ -932,6 +950,10 @@ Alpine.data('nbtEditor', (config) => {
 
         panelValue() {
             this.applyPanel(() => applyValue(selectedRow(), this.detail.value));
+        },
+
+        panelType(value) {
+            this.applyPanel(() => convert(selectedRow(), Number(value)));
         },
 
         applyPanel(apply) {

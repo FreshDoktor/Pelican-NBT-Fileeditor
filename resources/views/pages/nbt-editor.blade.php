@@ -112,6 +112,17 @@
                                 </x-filament::input.wrapper>
                             </label>
 
+                            <label class="nbt-field" x-show="detail.canConvert && canSave">
+                                <span x-text="S.type"></span>
+                                <x-filament::input.wrapper>
+                                    <x-filament::input.select x-on:change="panelType($event.target.value)">
+                                        <template x-for="item in numberTypes" :key="item.type">
+                                            <option :value="item.type" :selected="item.type === detail.type" x-text="item.label"></option>
+                                        </template>
+                                    </x-filament::input.select>
+                                </x-filament::input.wrapper>
+                            </label>
+
                             <label class="nbt-field" x-show="detail.hasValue">
                                 <span x-text="S.value"></span>
                                 <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave" x-on:change="panelValue()"></textarea>

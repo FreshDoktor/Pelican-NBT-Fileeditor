@@ -20,6 +20,7 @@ return [
         'unsaved' => 'There are unsaved changes. Leave anyway?',
         'no_name' => '(no name)',
         'name' => 'Name',
+        'type' => 'Type',
         'value' => 'Value',
         'actions' => 'Actions',
         'entry' => ':count entry',

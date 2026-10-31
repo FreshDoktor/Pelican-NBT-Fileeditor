@@ -20,6 +20,7 @@ return [
         'unsaved' => 'Es gibt ungespeicherte Änderungen. Trotzdem verlassen?',
         'no_name' => '(ohne Namen)',
         'name' => 'Name',
+        'type' => 'Typ',
         'value' => 'Wert',
         'actions' => 'Aktionen',
         'entry' => ':count Eintrag',
