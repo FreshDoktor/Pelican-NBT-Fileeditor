@@ -193,6 +193,103 @@ const Nbt = (() => {
         }
     }
 
+    class Writer {
+        constructor(capacity = 4096) {
+            this.bytes = new Uint8Array(capacity);
+            this.view = new DataView(this.bytes.buffer);
+            this.position = 0;
+        }
+
+        reserve(length) {
+            if (this.position + length > this.bytes.length) {
+                const grown = new Uint8Array(Math.max(this.bytes.length * 2, this.position + length));
+
+                grown.set(this.bytes);
+                this.bytes = grown;
+                this.view = new DataView(grown.buffer);
+            }
+
+            const start = this.position;
+
+            this.position += length;
+
+            return start;
+        }
+
+        // reserve() may swap the buffer, so it has to run before the view is read.
+        byte(value) { const at = this.reserve(1); this.view.setInt8(at, value); }
+        short(value) { const at = this.reserve(2); this.view.setInt16(at, value); }
+        int(value) { const at = this.reserve(4); this.view.setInt32(at, value); }
+        long(value) { const at = this.reserve(8); this.view.setBigInt64(at, value); }
+        float(value) { const at = this.reserve(4); this.view.setFloat32(at, value); }
+        double(value) { const at = this.reserve(8); this.view.setFloat64(at, value); }
+
+        string(text) {
+            const encoded = encodeString(text);
+
+            if (encoded.length > 65535) {
+                throw new NbtError('string_too_long');
+            }
+
+            this.short(encoded.length);
+
+            const start = this.reserve(encoded.length);
+
+            this.bytes.set(encoded, start);
+        }
+
+        array(type, values) {
+            const { size } = ARRAYS[type];
+
+            this.int(values.length);
+
+            const start = this.reserve(values.length * size);
+
+            for (let i = 0; i < values.length; i++) {
+                const offset = start + i * size;
+
+                if (size === 1) {
+                    this.view.setInt8(offset, values[i]);
+                } else if (size === 4) {
+                    this.view.setInt32(offset, values[i]);
+                } else {
+                    this.view.setBigInt64(offset, values[i]);
+                }
+            }
+        }
+
+        payload(tag) {
+            switch (tag.type) {
+                case BYTE: this.byte(tag.value); break;
+                case SHORT: this.short(tag.value); break;
+                case INT: this.int(tag.value); break;
+                case LONG: this.long(tag.value); break;
+                case FLOAT: this.float(tag.value); break;
+                case DOUBLE: this.double(tag.value); break;
+                case STRING: this.string(tag.value); break;
+                case BYTE_ARRAY: case INT_ARRAY: case LONG_ARRAY: this.array(tag.type, tag.value); break;
+                case LIST:
+                    this.byte(tag.elementType);
+                    this.int(tag.value.length);
+                    tag.value.forEach((element) => this.payload(element));
+                    break;
+                case COMPOUND:
+                    tag.value.forEach((child) => {
+                        this.byte(child.type);
+                        this.string(child.name);
+                        this.payload(child);
+                    });
+                    this.byte(END);
+                    break;
+                default: throw new NbtError('unknown_type', { type: tag.type });
+            }
+        }
+
+        finish() {
+            return this.bytes.slice(0, this.position);
+        }
+    }
+
     /**
      * @param {Uint8Array} bytes uncompressed NBT
      * @returns {{ root: object, trailing: Uint8Array }}
@@ -217,12 +314,32 @@ const Nbt = (() => {
         }
     }
 
+    /**
+     * @param {{ root: object, trailing?: Uint8Array }} document
+     * @returns {Uint8Array} uncompressed NBT
+     */
+    function write({ root, trailing }) {
+        const writer = new Writer();
+
+        writer.byte(root.type);
+        writer.string(root.name ?? '');
+        writer.payload(root);
+
+        if (trailing?.length) {
+            const start = writer.reserve(trailing.length);
+
+            writer.bytes.set(trailing, start);
+        }
+
+        return writer.finish();
+    }
+
     return {
         END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY, LONG_ARRAY,
         ARRAYS,
         NbtError,
         isArray, isContainer, isInteger, isNumber,
-        read,
+        read, write,
     };
 })();
 
