@@ -4,6 +4,7 @@ namespace FreshDoktor\MinecraftNbtEditor\Filament\Server\Pages;
 
 use App\Enums\SubuserPermission;
 use App\Filament\Server\Resources\Files\FileResource;
+use App\Filament\Server\Resources\Files\Pages\ListFiles;
 use App\Models\Server;
 use Filament\Facades\Filament;
 use Filament\Panel;
@@ -48,6 +49,32 @@ class NbtEditor extends Page
     protected function service(): NbtFileService
     {
         return app(NbtFileService::class);
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    public function getBreadcrumbs(): array
+    {
+        $resource = static::getResource();
+
+        $breadcrumbs = [
+            $resource::getUrl() => $resource::getBreadcrumb(),
+        ];
+
+        $parts = explode('/', $this->path);
+        $fileName = array_pop($parts);
+
+        $previousParts = '';
+
+        foreach ($parts as $part) {
+            $previousParts = $previousParts.'/'.$part;
+            $breadcrumbs[ListFiles::getUrl(['path' => ltrim($previousParts, '/')])] = $part;
+        }
+
+        $breadcrumbs[] = $fileName;
+
+        return $breadcrumbs;
     }
 
     public static function getUrl(array $parameters = [], bool $isAbsolute = true, ?string $panel = null, ?Model $tenant = null, bool $shouldGuessMissingParameters = false, ?string $configuration = null): string
