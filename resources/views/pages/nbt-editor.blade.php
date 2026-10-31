@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div x-data="nbtEditor(@js($this->getEditorConfig()))" wire:ignore class="nbt" x-on:keydown.window="onWindowKeyDown($event)">
+    <div x-data="nbtEditor(@js($this->getEditorConfig()))" wire:ignore class="nbt" x-on:keydown.window="onWindowKeyDown($event)" x-on:keydown.escape.window="closeMenu()">
         <style>
             .nbt { --nbt-border: rgba(127, 127, 127, 0.25); --nbt-muted: rgb(113, 113, 122); --nbt-hover: rgba(127, 127, 127, 0.1); --nbt-selected: rgba(59, 130, 246, 0.16); --nbt-surface: #fff;
                 --nbt-byte: #b45309; --nbt-short: #c2410c; --nbt-int: #1d4ed8; --nbt-long: #6d28d9; --nbt-float: #0f766e; --nbt-double: #047857; --nbt-string: #15803d; --nbt-container: #a16207; --nbt-array: #be185d; }
@@ -35,12 +35,23 @@
             .nbt-v-string { color: var(--nbt-string); }
             .nbt-v-number { color: var(--nbt-int); }
             .nbt-input { height: 22px; min-width: 12rem; padding: 0 0.25rem; border: 1px solid rgb(59, 130, 246); border-radius: 0.25rem; background: var(--nbt-surface); color: inherit; font: inherit; outline: none; user-select: text; }
+            .nbt-more { position: sticky; right: 0.25rem; margin-left: auto; flex: none; width: 1.25rem; opacity: 0; color: var(--nbt-muted); font-weight: 700; }
+            .nbt-row:hover .nbt-more, .nbt-selected .nbt-more { opacity: 1; }
             .nbt-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
             .nbt-side h3 { font-weight: 600; font-size: 0.875rem; }
             .nbt-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
             .nbt-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; word-break: break-all; text-align: left; color: var(--nbt-muted); }
             .nbt-textarea { width: 100%; min-height: 8rem; padding: 0.5rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: transparent; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; resize: vertical; }
             .nbt-error { color: rgb(239, 68, 68); font-size: 0.8125rem; }
+            .nbt-menu { position: fixed; z-index: 50; width: 15rem; padding: 0.25rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: var(--nbt-surface); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25); font-size: 0.8125rem; }
+            .nbt-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.5rem; border-radius: 0.25rem; text-align: left; }
+            .nbt-menu button:hover:not(:disabled) { background: var(--nbt-hover); }
+            .nbt-menu button:disabled { opacity: 0.4; }
+            .nbt-menu .nbt-menu-danger { color: rgb(239, 68, 68); }
+            .nbt-menu-title { padding: 0.25rem 0.5rem; color: var(--nbt-muted); font-size: 0.75rem; }
+            .nbt-types { display: grid; grid-template-columns: 1fr 1fr; }
+            .nbt-types button { justify-content: flex-start; font-size: 0.75rem; }
+            .nbt-types .nbt-badge { min-width: 1.5rem; }
             .nbt-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); padding: 1rem; }
             .nbt-dialog { max-width: 48rem; width: 100%; max-height: 90vh; border-radius: 0.75rem; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.875rem; background: var(--nbt-surface); }
             .nbt-dialog h2 { font-weight: 600; font-size: 1.125rem; }
@@ -83,7 +94,7 @@
             </div>
 
             <div class="nbt-body">
-                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)" x-on:keydown="onKeyDown($event)">
+                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)" x-on:contextmenu="onContextMenu($event)" x-on:keydown="onKeyDown($event)">
                     <div x-ref="spacer"></div>
                     <div class="nbt-content" x-ref="content"></div>
                 </div>
@@ -101,6 +112,17 @@
                                 </x-filament::input.wrapper>
                             </label>
 
+                            <label class="nbt-field" x-show="detail.canConvert && canSave">
+                                <span x-text="S.type"></span>
+                                <x-filament::input.wrapper>
+                                    <x-filament::input.select x-on:change="panelType($event.target.value)">
+                                        <template x-for="item in numberTypes" :key="item.type">
+                                            <option :value="item.type" :selected="item.type === detail.type" x-text="item.label"></option>
+                                        </template>
+                                    </x-filament::input.select>
+                                </x-filament::input.wrapper>
+                            </label>
+
                             <label class="nbt-field" x-show="detail.hasValue">
                                 <span x-text="S.value"></span>
                                 <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave" x-on:change="panelValue()"></textarea>
@@ -115,6 +137,32 @@
                     </template>
                 </aside>
             </div>
+        </div>
+
+        <div class="nbt-menu" x-show="menu" x-cloak x-on:click.outside="closeMenu()" x-bind:style="menu && { left: menu.x + 'px', top: menu.y + 'px' }">
+            <template x-for="(item, index) in menu?.items ?? []" :key="index">
+                <div>
+                    <template x-if="item.types">
+                        <div>
+                            <div class="nbt-menu-title" x-text="item.label"></div>
+                            <div class="nbt-types">
+                                <template x-for="choice in item.types" :key="choice.type">
+                                    <button type="button" x-on:click="runMenuItem(choice)">
+                                        <span class="nbt-badge" x-bind:class="'nbt-t-' + choice.type" x-text="choice.badge"></span>
+                                        <span x-text="choice.label"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                    <template x-if="!item.types">
+                        <button type="button" x-bind:class="item.danger && 'nbt-menu-danger'" x-bind:disabled="!!item.disabled" x-on:click="runMenuItem(item)">
+                            <span x-text="item.label"></span>
+                            <span class="nbt-muted" x-text="item.hint"></span>
+                        </button>
+                    </template>
+                </div>
+            </template>
         </div>
 
         <div class="nbt-overlay" x-show="conflict" x-cloak>
