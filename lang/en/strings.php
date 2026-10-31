@@ -5,6 +5,8 @@ return [
     'editor' => [
         'loading' => 'Loading the file…',
         'back' => 'Back to the files',
+        'expand_all' => 'Expand all',
+        'collapse_all' => 'Collapse all',
         'no_name' => '(no name)',
         'entry' => ':count entry',
         'entries' => ':count entries',

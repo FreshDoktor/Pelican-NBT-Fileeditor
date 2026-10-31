@@ -230,6 +230,36 @@ Alpine.data('nbtEditor', (config) => {
         refresh();
     }
 
+    function setAllExpanded(open) {
+        expanded = new WeakSet();
+
+        if (open) {
+            const visit = (tag) => {
+                if (Nbt.isContainer(tag.type)) {
+                    expanded.add(tag);
+                    tag.value.forEach(visit);
+                }
+            };
+
+            visit(document_.root);
+        } else {
+            expanded.add(document_.root);
+        }
+
+        if (selection && !rowsContainSelection()) {
+            selection = { tag: document_.root };
+        }
+
+        ui.$refs.viewport.scrollTop = 0;
+        refresh();
+    }
+
+    function rowsContainSelection() {
+        buildRows();
+
+        return selectedIndex() >= 0;
+    }
+
     return {
         S,
         state: 'loading', // loading, ready, error
@@ -341,6 +371,14 @@ Alpine.data('nbtEditor', (config) => {
             }
 
             event.preventDefault();
+        },
+
+        expandAll() {
+            setAllExpanded(true);
+        },
+
+        collapseAll() {
+            setAllExpanded(false);
         },
 
         formatBytes,

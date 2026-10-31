@@ -5,6 +5,8 @@ return [
     'editor' => [
         'loading' => 'Datei wird geladen…',
         'back' => 'Zurück zu den Dateien',
+        'expand_all' => 'Alles aufklappen',
+        'collapse_all' => 'Alles einklappen',
         'no_name' => '(ohne Namen)',
         'entry' => ':count Eintrag',
         'entries' => ':count Einträge',

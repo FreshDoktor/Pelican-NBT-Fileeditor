@@ -53,6 +53,9 @@
                     <span x-text="S.back"></span>
                 </x-filament::button>
 
+                <x-filament::icon-button color="gray" icon="tabler-arrows-maximize" x-on:click="expandAll()" x-bind:title="S.expand_all" />
+                <x-filament::icon-button color="gray" icon="tabler-arrows-minimize" x-on:click="collapseAll()" x-bind:title="S.collapse_all" />
+
                 <span class="nbt-spacer"></span>
 
                 <span class="nbt-muted" x-text="fileName + ' · ' + formatBytes(fileSize)"></span>
