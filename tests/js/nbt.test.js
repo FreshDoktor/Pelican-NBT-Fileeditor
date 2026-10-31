@@ -1,6 +1,7 @@
 // Run with: node --test tests/js
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const { gzipSync, deflateSync } = require('node:zlib');
 const Nbt = require('../../resources/js/nbt.js');
 
 function sample() {
@@ -43,6 +44,26 @@ test('trailing bytes survive', () => {
     const bytes = new Uint8Array([...Nbt.write(sample()), 1, 2, 3]);
 
     assert.deepEqual(Nbt.write(Nbt.read(bytes)), bytes);
+});
+
+for (const [compression, compress] of [['gzip', gzipSync], ['zlib', deflateSync], ['none', (bytes) => bytes]]) {
+    test(`keeps ${compression} compression`, async () => {
+        const raw = Nbt.write(sample());
+        const document = await Nbt.parse(new Uint8Array(compress(raw)));
+
+        assert.equal(document.compression, compression);
+
+        const parsed = await Nbt.parse(await Nbt.serialize(document));
+
+        assert.equal(parsed.compression, compression);
+        assert.deepEqual(Nbt.write(parsed), raw);
+    });
+}
+
+test('refuses files that are no NBT', async () => {
+    for (const bytes of [[], [0x7b, 0x7d], [10], [10, 0, 0, 1], [10, 0, 0, 7, 0, 1, 97, 0x7f, 0xff, 0xff, 0xff], [0x1f, 0x8b, 8, 0, 0, 0]]) {
+        await assert.rejects(Nbt.parse(new Uint8Array(bytes)), Nbt.NbtError, `bytes ${bytes}`);
+    }
 });
 
 test('refuses a list that claims more elements than the file has', () => {
