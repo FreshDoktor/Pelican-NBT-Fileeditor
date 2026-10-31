@@ -3,6 +3,7 @@
 namespace FreshDoktor\MinecraftNbtEditor\Filament\Server\Pages;
 
 use App\Enums\SubuserPermission;
+use App\Facades\Activity;
 use App\Filament\Server\Resources\Files\FileResource;
 use App\Filament\Server\Resources\Files\Pages\ListFiles;
 use App\Models\Server;
@@ -57,6 +58,14 @@ class NbtEditor extends Page
         return app(NbtFileService::class);
     }
 
+    public function canSave(): bool
+    {
+        $server = $this->getServer();
+
+        // The upload link works for the whole server, the file manager asks for this permission as well.
+        return user()?->can(SubuserPermission::FileUpdate, $server) && user()->can(SubuserPermission::FileCreate, $server);
+    }
+
     /**
      * Link to the file and what the editor has to know about it.
      *
@@ -85,10 +94,82 @@ class NbtEditor extends Page
             return ['error' => 'too_large'];
         }
 
+        Activity::event('server:file.read')
+            ->property('file', $this->path)
+            ->log();
+
         return [
             ...$file,
             'url' => $this->service()->getDownloadLink($server, user(), $this->path),
+            'canSave' => $this->canSave(),
         ];
+    }
+
+    /**
+     * Where the browser uploads a saved file to.
+     *
+     * @param  string|null  $modified  last change of the file when it was loaded, null to overwrite it whatever happened since
+     * @return array{failed?: bool, conflict?: bool, url?: string, directory?: string, name?: string}
+     */
+    #[Renderless]
+    public function prepareSave(?string $modified): array
+    {
+        $server = $this->getServer();
+
+        abort_unless($this->canSave(), 403);
+
+        try {
+            if ($modified !== null && ($this->service()->getFileInfo($server, $this->path)['modified'] ?? null) !== $modified) {
+                return ['conflict' => true];
+            }
+        } catch (Exception $exception) {
+            report($exception);
+
+            return ['failed' => true];
+        }
+
+        return [
+            'url' => $this->service()->getUploadLink($server, user()),
+            'directory' => $this->service()->directoryOf($this->path),
+            'name' => $this->service()->getUploadName($this->path),
+        ];
+    }
+
+    /**
+     * Swap the file for the copy the browser uploaded.
+     *
+     * @return array{ok: bool, modified?: string}
+     */
+    #[Renderless]
+    public function finishSave(int $size): array
+    {
+        $server = $this->getServer();
+
+        abort_unless($this->canSave(), 403);
+
+        try {
+            if (!$this->service()->replaceWithUpload($server, $this->path, $size)) {
+                return ['ok' => false];
+            }
+        } catch (Exception $exception) {
+            report($exception);
+
+            return ['ok' => false];
+        }
+
+        Activity::event('server:file.write')
+            ->property('file', $this->path)
+            ->log();
+
+        return ['ok' => true, 'modified' => $this->service()->getFileInfo($server, $this->path)['modified'] ?? ''];
+    }
+
+    #[Renderless]
+    public function abortSave(): void
+    {
+        abort_unless($this->canSave(), 403);
+
+        $this->service()->discardUpload($this->getServer(), $this->path);
     }
 
     /**

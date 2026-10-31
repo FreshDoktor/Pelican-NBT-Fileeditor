@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div x-data="nbtEditor(@js($this->getEditorConfig()))" wire:ignore class="nbt">
+    <div x-data="nbtEditor(@js($this->getEditorConfig()))" wire:ignore class="nbt" x-on:keydown.window="onWindowKeyDown($event)">
         <style>
             .nbt { --nbt-border: rgba(127, 127, 127, 0.25); --nbt-muted: rgb(113, 113, 122); --nbt-hover: rgba(127, 127, 127, 0.1); --nbt-selected: rgba(59, 130, 246, 0.16); --nbt-surface: #fff;
                 --nbt-byte: #b45309; --nbt-short: #c2410c; --nbt-int: #1d4ed8; --nbt-long: #6d28d9; --nbt-float: #0f766e; --nbt-double: #047857; --nbt-string: #15803d; --nbt-container: #a16207; --nbt-array: #be185d; }
@@ -9,6 +9,7 @@
             .nbt-row-group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
             .nbt-spacer { flex: 1; }
             .nbt-muted { color: var(--nbt-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+            .nbt-dirty { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: rgb(234, 179, 8); }
             .nbt-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 0.75rem; }
             @media (max-width: 1024px) { .nbt-body { grid-template-columns: minmax(0, 1fr); } }
             .nbt-card { border: 1px solid var(--nbt-border); border-radius: 0.75rem; padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
@@ -33,12 +34,17 @@
             .nbt-v-muted { color: var(--nbt-muted); font-style: italic; }
             .nbt-v-string { color: var(--nbt-string); }
             .nbt-v-number { color: var(--nbt-int); }
+            .nbt-input { height: 22px; min-width: 12rem; padding: 0 0.25rem; border: 1px solid rgb(59, 130, 246); border-radius: 0.25rem; background: var(--nbt-surface); color: inherit; font: inherit; outline: none; user-select: text; }
             .nbt-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
             .nbt-side h3 { font-weight: 600; font-size: 0.875rem; }
             .nbt-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
             .nbt-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; word-break: break-all; text-align: left; color: var(--nbt-muted); }
             .nbt-textarea { width: 100%; min-height: 8rem; padding: 0.5rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: transparent; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; resize: vertical; }
             .nbt-error { color: rgb(239, 68, 68); font-size: 0.8125rem; }
+            .nbt-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); padding: 1rem; }
+            .nbt-dialog { max-width: 48rem; width: 100%; max-height: 90vh; border-radius: 0.75rem; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.875rem; background: var(--nbt-surface); }
+            .nbt-dialog h2 { font-weight: 600; font-size: 1.125rem; }
+            .nbt-dialog .nbt-textarea { min-height: 50vh; white-space: pre; }
         </style>
 
         <div x-show="state === 'loading'" class="nbt-row-group nbt-muted">
@@ -57,16 +63,23 @@
 
         <div x-show="state === 'ready'" x-cloak class="nbt-layout">
             <div class="nbt-row-group">
+                <x-filament::button icon="tabler-device-floppy" x-show="canSave" x-on:click="save()" x-bind:disabled="!dirty || saving">
+                    <span x-text="saving ? S.saving : S.save"></span>
+                </x-filament::button>
                 <x-filament::button color="gray" icon="tabler-arrow-left" tag="a" x-bind:href="listUrl">
                     <span x-text="S.back"></span>
                 </x-filament::button>
 
+                <x-filament::icon-button color="gray" icon="tabler-arrow-back-up" x-show="canSave" x-on:click="undo()" x-bind:disabled="!canUndo" x-bind:title="S.undo" />
+                <x-filament::icon-button color="gray" icon="tabler-arrow-forward-up" x-show="canSave" x-on:click="redo()" x-bind:disabled="!canRedo" x-bind:title="S.redo" />
                 <x-filament::icon-button color="gray" icon="tabler-arrows-maximize" x-on:click="expandAll()" x-bind:title="S.expand_all" />
                 <x-filament::icon-button color="gray" icon="tabler-arrows-minimize" x-on:click="collapseAll()" x-bind:title="S.collapse_all" />
 
                 <span class="nbt-spacer"></span>
 
+                <span class="nbt-dirty" x-show="dirty" x-bind:title="S.unsaved_badge"></span>
                 <span class="nbt-muted" x-text="fileName + ' · ' + formatBytes(fileSize)"></span>
+                <span class="nbt-muted" x-show="!canSave" x-text="S.read_only"></span>
             </div>
 
             <div class="nbt-body">
@@ -84,22 +97,38 @@
                             <label class="nbt-field" x-show="detail.hasName">
                                 <span x-text="S.name"></span>
                                 <x-filament::input.wrapper>
-                                    <x-filament::input type="text" spellcheck="false" x-model="detail.name" x-bind:disabled="!canSave" />
+                                    <x-filament::input type="text" spellcheck="false" x-model="detail.name" x-bind:disabled="!canSave" x-on:change="panelName()" />
                                 </x-filament::input.wrapper>
                             </label>
 
                             <label class="nbt-field" x-show="detail.hasValue">
                                 <span x-text="S.value"></span>
-                                <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave"></textarea>
+                                <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave" x-on:change="panelValue()"></textarea>
                                 <x-filament::input.wrapper x-show="!detail.multiline">
-                                    <x-filament::input type="text" spellcheck="false" x-model="detail.value" x-bind:disabled="!canSave" />
+                                    <x-filament::input type="text" spellcheck="false" x-model="detail.value" x-bind:disabled="!canSave" x-on:change="panelValue()" />
                                 </x-filament::input.wrapper>
                             </label>
 
                             <span class="nbt-muted" x-show="detail.summary" x-text="detail.summary"></span>
+                            <span class="nbt-error" x-show="detail.error" x-text="detail.error"></span>
                         </div>
                     </template>
                 </aside>
+            </div>
+        </div>
+
+        <div class="nbt-overlay" x-show="conflict" x-cloak>
+            <div class="nbt-dialog" style="max-width: 32rem">
+                <h2 x-text="S.conflict_title"></h2>
+                <span class="nbt-muted" x-text="S.conflict_body"></span>
+                <div class="nbt-row-group" style="justify-content: flex-end">
+                    <x-filament::button color="gray" x-on:click="conflict = false">
+                        <span x-text="S.cancel"></span>
+                    </x-filament::button>
+                    <x-filament::button color="danger" x-on:click="save(true)">
+                        <span x-text="S.overwrite"></span>
+                    </x-filament::button>
+                </div>
             </div>
         </div>
     </div>
