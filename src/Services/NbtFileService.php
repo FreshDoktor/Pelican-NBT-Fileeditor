@@ -2,7 +2,10 @@
 
 namespace FreshDoktor\MinecraftNbtEditor\Services;
 
+use App\Enums\ContainerStatus;
 use App\Models\Server;
+use App\Repositories\Daemon\DaemonServerRepository;
+use Exception;
 
 /**
  * The files of the editor. The browser parses and writes NBT itself and exchanges the files straight
@@ -27,5 +30,19 @@ class NbtFileService
 
         return in_array($extension, config('minecraft-nbt-editor.extensions', []), true)
             || (in_array($extension, config('minecraft-nbt-editor.minecraft_extensions', []), true) && self::isJavaServer($server));
+    }
+
+    /**
+     * Whether Minecraft is stopped, it overwrites some files on its own while it runs.
+     */
+    public function isOffline(Server $server): bool
+    {
+        try {
+            $state = app(DaemonServerRepository::class)->setServer($server)->getDetails(5)['state'] ?? null;
+        } catch (Exception) {
+            return false;
+        }
+
+        return $state === ContainerStatus::Offline->value;
     }
 }
