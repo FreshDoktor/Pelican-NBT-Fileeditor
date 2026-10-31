@@ -69,3 +69,15 @@ test('refuses files that are no NBT', async () => {
 test('refuses a list that claims more elements than the file has', () => {
     assert.throws(() => Nbt.read(new Uint8Array([9, 0, 0, 1, 0x7f, 0xff, 0xff, 0xff])), Nbt.NbtError);
 });
+
+test('numbers are validated and floats shown short', () => {
+    assert.equal(Nbt.formatNumber(Nbt.FLOAT, Math.fround(0.1)), '0.1');
+    assert.equal(Nbt.formatNumber(Nbt.FLOAT, Math.fround(1234567.9)), '1234567.9');
+    assert.equal(Nbt.formatNumber(Nbt.DOUBLE, 0.1), '0.1');
+    assert.equal(Nbt.parseNumber(Nbt.LONG, '9223372036854775807'), 2n ** 63n - 1n);
+    assert.throws(() => Nbt.parseNumber(Nbt.LONG, '9223372036854775808'), Nbt.NbtError);
+    assert.throws(() => Nbt.parseNumber(Nbt.BYTE, '128'), Nbt.NbtError);
+    assert.throws(() => Nbt.parseNumber(Nbt.INT, '1.5'), Nbt.NbtError);
+    assert.throws(() => Nbt.parseNumber(Nbt.DOUBLE, 'abc'), Nbt.NbtError);
+    assert.equal(Nbt.parseNumber(Nbt.DOUBLE, '1e3'), 1000);
+});
