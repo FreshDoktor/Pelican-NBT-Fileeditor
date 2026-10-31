@@ -868,6 +868,7 @@ Alpine.data('nbtEditor', (config) => {
         canRedo: false,
         saving: false,
         conflict: false,
+        compression: 'gzip',
         query: '',
         matchCount: null,
         matchIndex: -1,
@@ -903,6 +904,7 @@ Alpine.data('nbtEditor', (config) => {
 
                 this.fileSize = file.size;
                 this.canSave = file.canSave;
+                this.compression = document_.compression;
 
                 expanded.add(document_.root);
                 selection = { tag: document_.root };
@@ -1079,6 +1081,12 @@ Alpine.data('nbtEditor', (config) => {
 
         collapseAll() {
             setAllExpanded(false);
+        },
+
+        setCompression(value) {
+            const before = document_.compression;
+
+            run(() => { document_.compression = value; this.compression = value; }, () => { document_.compression = before; this.compression = before; });
         },
 
         search() {

@@ -18,6 +18,8 @@ return [
         'search' => 'Search names and values',
         'no_matches' => 'No matches',
         'match_of' => ':index of :count',
+        'compression' => 'Compression of the file',
+        'uncompressed' => 'Uncompressed',
         'read_only' => 'Read only',
         'unsaved_badge' => 'Unsaved changes',
         'unsaved' => 'There are unsaved changes. Leave anyway?',

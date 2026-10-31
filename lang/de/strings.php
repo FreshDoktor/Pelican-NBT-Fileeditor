@@ -18,6 +18,8 @@ return [
         'search' => 'Namen und Werte suchen',
         'no_matches' => 'Keine Treffer',
         'match_of' => ':index von :count',
+        'compression' => 'Kompression der Datei',
+        'uncompressed' => 'Unkomprimiert',
         'read_only' => 'Nur lesen',
         'unsaved_badge' => 'Ungespeicherte Änderungen',
         'unsaved' => 'Es gibt ungespeicherte Änderungen. Trotzdem verlassen?',
