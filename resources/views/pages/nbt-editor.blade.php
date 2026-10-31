@@ -45,6 +45,8 @@
             .nbt-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; word-break: break-all; text-align: left; color: var(--nbt-muted); }
             .nbt-textarea { width: 100%; min-height: 8rem; padding: 0.5rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: transparent; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; resize: vertical; }
             .nbt-error { color: rgb(239, 68, 68); font-size: 0.8125rem; }
+            .nbt-keys { display: grid; grid-template-columns: auto 1fr; gap: 0.125rem 0.75rem; font-size: 0.75rem; color: var(--nbt-muted); }
+            .nbt-keys kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
             .nbt-menu { position: fixed; z-index: 50; width: 15rem; padding: 0.25rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: var(--nbt-surface); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25); font-size: 0.8125rem; }
             .nbt-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.5rem; border-radius: 0.25rem; text-align: left; }
             .nbt-menu button:hover:not(:disabled) { background: var(--nbt-hover); }
@@ -161,6 +163,18 @@
                             </div>
                         </div>
                     </template>
+
+                    <div class="nbt-card">
+                        <h3 x-text="S.shortcuts"></h3>
+                        <div class="nbt-keys">
+                            <template x-for="[keys, text] in S.shortcut_list" :key="keys">
+                                <div style="display: contents">
+                                    <kbd x-text="keys"></kbd>
+                                    <span x-text="text"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
                 </aside>
             </div>
         </div>

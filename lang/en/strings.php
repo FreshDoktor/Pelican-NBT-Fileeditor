@@ -66,6 +66,18 @@ return [
         'conflict_title' => 'The file has changed',
         'conflict_body' => 'The file was changed on the server after you opened it. Saving replaces those changes with yours.',
         'overwrite' => 'Overwrite',
+        'shortcuts' => 'Keyboard',
+        'shortcut_list' => [
+            ['Enter', 'Edit value'],
+            ['F2', 'Rename'],
+            ['Del', 'Delete'],
+            ['Ctrl+C / V', 'Copy and paste as SNBT'],
+            ['Ctrl+D', 'Duplicate'],
+            ['Alt+↑ / ↓', 'Move'],
+            ['Ctrl+Z / Y', 'Undo, redo'],
+            ['Ctrl+F', 'Search'],
+            ['Ctrl+S', 'Save'],
+        ],
         'errors' => [
             'at_line' => ':text (line :line)',
             'load_failed' => 'The file could not be loaded. Is the node reachable? The browser console names the cause.',

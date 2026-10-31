@@ -66,6 +66,18 @@ return [
         'conflict_title' => 'Die Datei wurde geändert',
         'conflict_body' => 'Die Datei wurde auf dem Server geändert, nachdem du sie geöffnet hast. Beim Speichern ersetzen deine Änderungen diese Version.',
         'overwrite' => 'Überschreiben',
+        'shortcuts' => 'Tastatur',
+        'shortcut_list' => [
+            ['Enter', 'Wert bearbeiten'],
+            ['F2', 'Umbenennen'],
+            ['Entf', 'Löschen'],
+            ['Strg+C / V', 'Als SNBT kopieren und einfügen'],
+            ['Strg+D', 'Duplizieren'],
+            ['Alt+↑ / ↓', 'Verschieben'],
+            ['Strg+Z / Y', 'Rückgängig, wiederholen'],
+            ['Strg+F', 'Suchen'],
+            ['Strg+S', 'Speichern'],
+        ],
         'errors' => [
             'at_line' => ':text (Zeile :line)',
             'load_failed' => 'Die Datei konnte nicht geladen werden. Ist der Node erreichbar? Die Browser-Konsole nennt die Ursache.',
