@@ -101,6 +101,13 @@
                 <span class="nbt-dirty" x-show="dirty" x-bind:title="S.unsaved_badge"></span>
                 <span class="nbt-muted" x-text="fileName + ' · ' + formatBytes(fileSize)"></span>
                 <span class="nbt-muted" x-show="!canSave" x-text="S.read_only"></span>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select x-bind:title="S.compression" x-bind:disabled="!canSave" x-on:change="setCompression($event.target.value)">
+                        <option value="gzip" x-bind:selected="compression === 'gzip'">GZip</option>
+                        <option value="zlib" x-bind:selected="compression === 'zlib'">Zlib</option>
+                        <option value="none" x-bind:selected="compression === 'none'" x-text="S.uncompressed"></option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
             </div>
 
             <div class="nbt-body">
