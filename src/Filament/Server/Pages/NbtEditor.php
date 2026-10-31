@@ -6,6 +6,7 @@ use App\Enums\SubuserPermission;
 use App\Filament\Server\Resources\Files\FileResource;
 use App\Filament\Server\Resources\Files\Pages\ListFiles;
 use App\Models\Server;
+use Exception;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\Resources\Pages\Page;
@@ -15,7 +16,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 
+/**
+ * The editor of a file. The tree lives in the browser (see resources/js), this page only hands out the
+ * links to load and save the file with, so every method it calls is renderless.
+ */
 class NbtEditor extends Page
 {
     public const PLUGIN_ID = 'minecraft-nbt-editor';
@@ -49,6 +55,61 @@ class NbtEditor extends Page
     protected function service(): NbtFileService
     {
         return app(NbtFileService::class);
+    }
+
+    /**
+     * Link to the file and what the editor has to know about it.
+     *
+     * @return array{error?: string, url?: string, size?: int, modified?: string, offline?: bool, canSave?: bool}
+     */
+    #[Renderless]
+    public function openFile(): array
+    {
+        $server = $this->getServer();
+
+        abort_unless(user()?->can(SubuserPermission::FileReadContent, $server), 403);
+
+        try {
+            $file = $this->service()->getFileInfo($server, $this->path);
+        } catch (Exception $exception) {
+            report($exception);
+
+            return ['error' => 'load_failed'];
+        }
+
+        if ($file === null) {
+            return ['error' => 'not_found'];
+        }
+
+        if ($file['size'] > (int) config(self::PLUGIN_ID.'.max_file_size_mb', 32) * 1024 * 1024) {
+            return ['error' => 'too_large'];
+        }
+
+        return [
+            ...$file,
+            'url' => $this->service()->getDownloadLink($server, user(), $this->path),
+        ];
+    }
+
+    /**
+     * Texts and settings of the editor, handed to its script.
+     *
+     * @return array<string, mixed>
+     */
+    public function getEditorConfig(): array
+    {
+        return [
+            'fileName' => basename($this->path),
+            'listUrl' => ListFiles::getUrl(['path' => dirname($this->path) === '.' ? '' : dirname($this->path)]),
+            'strings' => trans(self::PLUGIN_ID.'::strings.editor'),
+        ];
+    }
+
+    public function getEditorSource(): string
+    {
+        $js = dirname(__DIR__, 4).'/resources/js';
+
+        return file_get_contents("$js/nbt.js")."\n".file_get_contents("$js/nbt-editor.js");
     }
 
     /**
