@@ -120,3 +120,14 @@ test('numbers are validated and floats shown short', () => {
     assert.throws(() => Nbt.parseNumber(Nbt.DOUBLE, 'abc'), Nbt.NbtError);
     assert.equal(Nbt.parseNumber(Nbt.DOUBLE, '1e3'), 1000);
 });
+
+test('clone is independent', () => {
+    const { root } = sample();
+    const copy = Nbt.clone(root);
+
+    copy.value[0].value = 5;
+    copy.value[7].value[0] = 5;
+
+    assert.equal(root.value[0].value, -1);
+    assert.equal(root.value[7].value[0], -128);
+});
