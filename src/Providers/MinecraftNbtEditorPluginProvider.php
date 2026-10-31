@@ -3,11 +3,13 @@
 namespace FreshDoktor\MinecraftNbtEditor\Providers;
 
 use App\Enums\SubuserPermission;
+use App\Enums\TablerIcon;
 use App\Filament\Server\Resources\Files\FileResource;
 use App\Filament\Server\Resources\Files\Pages\ListFiles;
 use App\Models\File;
 use App\Models\Server;
 use Filament\Facades\Filament;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use FreshDoktor\MinecraftNbtEditor\Filament\Server\Pages\NbtEditor;
 use FreshDoktor\MinecraftNbtEditor\Services\NbtFileService;
@@ -62,5 +64,11 @@ class MinecraftNbtEditorPluginProvider extends ServiceProvider
         $table->recordUrl(fn (File $file) => $opensInEditor($file)
             ? NbtEditor::getUrl(['path' => $pathOf($file)])
             : $original->getRecordUrl($file));
+
+        $column = $table->getColumn('name');
+
+        if ($column instanceof TextColumn) {
+            $column->icon(fn (File $file) => $opensInEditor($file) ? TablerIcon::FileCode : $file->getIcon());
+        }
     }
 }
