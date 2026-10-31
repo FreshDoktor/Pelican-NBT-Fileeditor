@@ -16,6 +16,12 @@ function translate(text, values = {}) {
     return Object.entries(values).reduce((result, [key, value]) => result.replaceAll(':' + key, value), text ?? '');
 }
 
+function notify(title, body, status) {
+    if (window.FilamentNotification) {
+        new window.FilamentNotification().title(title).body(body ?? '')[status]().send();
+    }
+}
+
 function formatBytes(bytes) {
     return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
@@ -194,6 +200,46 @@ Alpine.data('nbtEditor', (config) => {
     function refresh() {
         buildRows();
         render();
+        syncPanel();
+    }
+
+    function pathOf(row) {
+        let path = '';
+
+        for (let current = row; current.up; current = current.up) {
+            const isName = !current.array && current.parent.type === Nbt.COMPOUND;
+
+            path = (isName ? `.${current.tag.name}` : `[${current.index}]`) + path;
+        }
+
+        return path.replace(/^./, '') || '/';
+    }
+
+    /** The panel next to the tree, a copy of the selected tag the inputs can work on. */
+    function syncPanel() {
+        const row = selectedRow();
+
+        if (!row) {
+            ui.detail = null;
+
+            return;
+        }
+
+        const { tag } = row;
+        const type = row.array ? Nbt.ARRAYS[row.array.type].element : tag.type;
+        const scalar = row.array || tag.type === Nbt.STRING || Nbt.isNumber(tag.type);
+
+        ui.detail = {
+            path: pathOf(row),
+            type,
+            typeName: typeName(type),
+            hasName: !row.array && tag.name !== null && row.parent !== null,
+            name: row.array ? '' : tag.name ?? '',
+            hasValue: Boolean(scalar),
+            multiline: type === Nbt.STRING,
+            value: !scalar ? '' : row.array ? String(row.array.value[row.index]) : tag.type === Nbt.STRING ? tag.value : Nbt.formatNumber(tag.type, tag.value),
+            summary: scalar ? '' : describe(tag)[0],
+        };
     }
 
     function select(target, scroll = true) {
@@ -206,6 +252,7 @@ Alpine.data('nbtEditor', (config) => {
         }
 
         render();
+        syncPanel();
     }
 
     function selectRow(row) {
@@ -268,6 +315,7 @@ Alpine.data('nbtEditor', (config) => {
         listUrl: config.listUrl,
         fileSize: 0,
         canSave: false,
+        detail: null,
 
         async init() {
             ui = this;
@@ -379,6 +427,11 @@ Alpine.data('nbtEditor', (config) => {
 
         collapseAll() {
             setAllExpanded(false);
+        },
+
+        copyPath() {
+            navigator.clipboard?.writeText(this.detail.path).catch(() => {});
+            notify(S.copied, null, 'success');
         },
 
         formatBytes,

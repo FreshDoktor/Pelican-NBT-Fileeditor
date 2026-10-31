@@ -9,6 +9,8 @@
             .nbt-row-group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
             .nbt-spacer { flex: 1; }
             .nbt-muted { color: var(--nbt-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+            .nbt-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 0.75rem; }
+            @media (max-width: 1024px) { .nbt-body { grid-template-columns: minmax(0, 1fr); } }
             .nbt-card { border: 1px solid var(--nbt-border); border-radius: 0.75rem; padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
             .nbt-danger { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.08); }
             .nbt-viewport { position: relative; height: 70vh; min-height: 24rem; overflow: auto; border: 1px solid var(--nbt-border); border-radius: 0.75rem; outline: none; }
@@ -31,6 +33,12 @@
             .nbt-v-muted { color: var(--nbt-muted); font-style: italic; }
             .nbt-v-string { color: var(--nbt-string); }
             .nbt-v-number { color: var(--nbt-int); }
+            .nbt-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+            .nbt-side h3 { font-weight: 600; font-size: 0.875rem; }
+            .nbt-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
+            .nbt-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; word-break: break-all; text-align: left; color: var(--nbt-muted); }
+            .nbt-textarea { width: 100%; min-height: 8rem; padding: 0.5rem; border: 1px solid var(--nbt-border); border-radius: 0.5rem; background: transparent; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; resize: vertical; }
+            .nbt-error { color: rgb(239, 68, 68); font-size: 0.8125rem; }
         </style>
 
         <div x-show="state === 'loading'" class="nbt-row-group nbt-muted">
@@ -66,6 +74,32 @@
                     <div x-ref="spacer"></div>
                     <div class="nbt-content" x-ref="content"></div>
                 </div>
+
+                <aside class="nbt-side">
+                    <template x-if="detail">
+                        <div class="nbt-card">
+                            <h3 x-text="detail.typeName"></h3>
+                            <button type="button" class="nbt-path" x-text="detail.path" x-bind:title="S.copy_path" x-on:click="copyPath()"></button>
+
+                            <label class="nbt-field" x-show="detail.hasName">
+                                <span x-text="S.name"></span>
+                                <x-filament::input.wrapper>
+                                    <x-filament::input type="text" spellcheck="false" x-model="detail.name" x-bind:disabled="!canSave" />
+                                </x-filament::input.wrapper>
+                            </label>
+
+                            <label class="nbt-field" x-show="detail.hasValue">
+                                <span x-text="S.value"></span>
+                                <textarea class="nbt-textarea" x-show="detail.multiline" spellcheck="false" x-ref="panelValue" x-model="detail.value" x-bind:readonly="!canSave"></textarea>
+                                <x-filament::input.wrapper x-show="!detail.multiline">
+                                    <x-filament::input type="text" spellcheck="false" x-model="detail.value" x-bind:disabled="!canSave" />
+                                </x-filament::input.wrapper>
+                            </label>
+
+                            <span class="nbt-muted" x-show="detail.summary" x-text="detail.summary"></span>
+                        </div>
+                    </template>
+                </aside>
             </div>
         </div>
     </div>

@@ -8,6 +8,8 @@ return [
         'expand_all' => 'Alles aufklappen',
         'collapse_all' => 'Alles einklappen',
         'no_name' => '(ohne Namen)',
+        'name' => 'Name',
+        'value' => 'Wert',
         'entry' => ':count Eintrag',
         'entries' => ':count Einträge',
         'list_of' => ':count × :type',
@@ -26,6 +28,8 @@ return [
             11 => 'Int-Array',
             12 => 'Long-Array',
         ],
+        'copied' => 'Kopiert',
+        'copy_path' => 'Pfad kopieren',
         'errors' => [
             'at_line' => ':text (Zeile :line)',
             'load_failed' => 'Die Datei konnte nicht geladen werden. Ist der Node erreichbar? Die Browser-Konsole nennt die Ursache.',

@@ -8,6 +8,8 @@ return [
         'expand_all' => 'Expand all',
         'collapse_all' => 'Collapse all',
         'no_name' => '(no name)',
+        'name' => 'Name',
+        'value' => 'Value',
         'entry' => ':count entry',
         'entries' => ':count entries',
         'list_of' => ':count × :type',
@@ -26,6 +28,8 @@ return [
             11 => 'Int array',
             12 => 'Long array',
         ],
+        'copied' => 'Copied',
+        'copy_path' => 'Copy path',
         'errors' => [
             'at_line' => ':text (line :line)',
             'load_failed' => 'The file could not be loaded. Is the node reachable? The browser console names the cause.',
