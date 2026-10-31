@@ -19,6 +19,15 @@ const Nbt = (() => {
         [LONG_ARRAY]: { array: BigInt64Array, element: LONG, size: 8, prefix: 'L' },
     };
 
+    const RANGES = {
+        [BYTE]: [-128, 127],
+        [SHORT]: [-32768, 32767],
+        [INT]: [-2147483648, 2147483647],
+    };
+
+    const MIN_LONG = -(2n ** 63n);
+    const MAX_LONG = 2n ** 63n - 1n;
+
     /** The code is the key of its text in the language files, params fill in that text. */
     class NbtError extends Error {
         constructor(code, params = {}) {
@@ -377,12 +386,88 @@ const Nbt = (() => {
         return document.compression === 'none' ? raw : pipe(raw, new CompressionStream(STREAM_FORMATS[document.compression]));
     }
 
+    /** The shortest text that reads back as the same float, 0.1 instead of 0.10000000149011612. */
+    function formatFloat(value) {
+        if (!Number.isFinite(value)) {
+            return String(value);
+        }
+
+        for (let precision = 1; precision < 10; precision++) {
+            const text = value.toPrecision(precision);
+
+            if (Math.fround(Number(text)) === value) {
+                return String(Number(text));
+            }
+        }
+
+        return String(value);
+    }
+
+    function formatDouble(value) {
+        return Object.is(value, -0) ? '-0' : String(value);
+    }
+
+    function formatNumber(type, value) {
+        if (type === FLOAT) {
+            return Object.is(value, -0) ? '-0' : formatFloat(value);
+        }
+
+        return type === DOUBLE ? formatDouble(value) : String(value);
+    }
+
+    /**
+     * Turns text into the value of a number tag.
+     *
+     * @throws {NbtError} when the text is no number of this type or doesn't fit
+     */
+    function parseNumber(type, text) {
+        const trimmed = text.trim();
+
+        if (type === LONG) {
+            if (!/^[-+]?\d+$/.test(trimmed)) {
+                throw new NbtError('not_whole_number');
+            }
+
+            const value = BigInt(trimmed);
+
+            if (value < MIN_LONG || value > MAX_LONG) {
+                throw new NbtError('out_of_range', { min: MIN_LONG, max: MAX_LONG });
+            }
+
+            return value;
+        }
+
+        if (isInteger(type)) {
+            if (!/^[-+]?\d+$/.test(trimmed)) {
+                throw new NbtError('not_whole_number');
+            }
+
+            const value = Number(trimmed);
+            const [min, max] = RANGES[type];
+
+            if (value < min || value > max) {
+                throw new NbtError('out_of_range', { min, max });
+            }
+
+            return value;
+        }
+
+        if (!/^[-+]?(\d+\.?\d*([eE][-+]?\d+)?|\.\d+([eE][-+]?\d+)?|Infinity|NaN)$/.test(trimmed)) {
+            throw new NbtError('not_a_number');
+        }
+
+        const value = Number(trimmed);
+
+        return type === FLOAT ? Math.fround(value) : value;
+    }
+
     return {
         END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY, LONG_ARRAY,
         ARRAYS,
         NbtError,
         isArray, isContainer, isInteger, isNumber,
         read, write, parse, serialize, detectCompression,
+        formatNumber, parseNumber,
     };
 })();
 
