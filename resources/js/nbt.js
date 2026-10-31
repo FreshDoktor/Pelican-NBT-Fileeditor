@@ -334,12 +334,55 @@ const Nbt = (() => {
         return writer.finish();
     }
 
+    function detectCompression(bytes) {
+        if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+            return 'gzip';
+        }
+
+        if ((bytes[0] & 0x0f) === 8 && ((bytes[0] << 8) | bytes[1]) % 31 === 0) {
+            return 'zlib';
+        }
+
+        return 'none';
+    }
+
+    const STREAM_FORMATS = { gzip: 'gzip', zlib: 'deflate' };
+
+    async function pipe(bytes, stream) {
+        const piped = new Blob([bytes]).stream().pipeThrough(stream);
+
+        return new Uint8Array(await new Response(piped).arrayBuffer());
+    }
+
+    /** @returns {Promise<{ root: object, trailing: Uint8Array, compression: string }>} */
+    async function parse(bytes) {
+        const compression = detectCompression(bytes);
+        let raw = bytes;
+
+        if (compression !== 'none') {
+            try {
+                raw = await pipe(bytes, new DecompressionStream(STREAM_FORMATS[compression]));
+            } catch {
+                throw new NbtError('not_nbt');
+            }
+        }
+
+        return { ...read(raw), compression };
+    }
+
+    /** @returns {Promise<Uint8Array>} the file, compressed like it was before */
+    async function serialize(document) {
+        const raw = write(document);
+
+        return document.compression === 'none' ? raw : pipe(raw, new CompressionStream(STREAM_FORMATS[document.compression]));
+    }
+
     return {
         END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY, LONG_ARRAY,
         ARRAYS,
         NbtError,
         isArray, isContainer, isInteger, isNumber,
-        read, write,
+        read, write, parse, serialize, detectCompression,
     };
 })();
 
