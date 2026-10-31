@@ -5,10 +5,30 @@
                 --nbt-byte: #b45309; --nbt-short: #c2410c; --nbt-int: #1d4ed8; --nbt-long: #6d28d9; --nbt-float: #0f766e; --nbt-double: #047857; --nbt-string: #15803d; --nbt-container: #a16207; --nbt-array: #be185d; }
             :is(.dark) .nbt { --nbt-surface: rgb(24, 24, 27); --nbt-selected: rgba(59, 130, 246, 0.24);
                 --nbt-byte: #fbbf24; --nbt-short: #fb923c; --nbt-int: #60a5fa; --nbt-long: #a78bfa; --nbt-float: #2dd4bf; --nbt-double: #34d399; --nbt-string: #86efac; --nbt-container: #facc15; --nbt-array: #f472b6; }
+            .nbt-layout { display: flex; flex-direction: column; gap: 0.75rem; }
             .nbt-row-group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+            .nbt-spacer { flex: 1; }
             .nbt-muted { color: var(--nbt-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
             .nbt-card { border: 1px solid var(--nbt-border); border-radius: 0.75rem; padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
             .nbt-danger { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.08); }
+            .nbt-viewport { position: relative; height: 70vh; min-height: 24rem; overflow: auto; border: 1px solid var(--nbt-border); border-radius: 0.75rem; outline: none; }
+            .nbt-content { position: absolute; top: 0; left: 0; min-width: 100%; }
+            .nbt-row { position: relative; display: flex; align-items: center; gap: 0.375rem; height: 28px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; cursor: default; user-select: none; padding-right: 2rem; }
+            .nbt-row:hover { background: var(--nbt-hover); }
+            .nbt-guides { position: absolute; left: 0.75rem; top: 0; bottom: 0; background-image: repeating-linear-gradient(to right, var(--nbt-border) 0 1px, transparent 1px 1.25rem); pointer-events: none; }
+            .nbt-caret, .nbt-caret-space { flex: none; width: 1.125rem; text-align: center; }
+            .nbt-caret { color: var(--nbt-muted); transition: transform 0.1s; }
+            .nbt-caret.nbt-open { transform: rotate(90deg); }
+            .nbt-badge { flex: none; min-width: 1.75rem; padding: 0 0.25rem; border-radius: 0.25rem; text-align: center; font-size: 0.6875rem; font-weight: 700; line-height: 1.125rem; color: var(--nbt-color); background: color-mix(in srgb, var(--nbt-color) 14%, transparent); }
+            .nbt-t-1 { --nbt-color: var(--nbt-byte); } .nbt-t-2 { --nbt-color: var(--nbt-short); } .nbt-t-3 { --nbt-color: var(--nbt-int); } .nbt-t-4 { --nbt-color: var(--nbt-long); }
+            .nbt-t-5 { --nbt-color: var(--nbt-float); } .nbt-t-6 { --nbt-color: var(--nbt-double); } .nbt-t-8 { --nbt-color: var(--nbt-string); }
+            .nbt-t-7, .nbt-t-11, .nbt-t-12 { --nbt-color: var(--nbt-array); } .nbt-t-9, .nbt-t-10 { --nbt-color: var(--nbt-container); }
+            .nbt-name { font-weight: 600; }
+            .nbt-index { color: var(--nbt-muted); }
+            .nbt-value { max-width: 60ch; overflow: hidden; text-overflow: ellipsis; }
+            .nbt-v-muted { color: var(--nbt-muted); font-style: italic; }
+            .nbt-v-string { color: var(--nbt-string); }
+            .nbt-v-number { color: var(--nbt-int); }
         </style>
 
         <div x-show="state === 'loading'" class="nbt-row-group nbt-muted">
@@ -22,6 +42,25 @@
                 <x-filament::button color="gray" icon="tabler-arrow-left" tag="a" x-bind:href="listUrl">
                     <span x-text="S.back"></span>
                 </x-filament::button>
+            </div>
+        </div>
+
+        <div x-show="state === 'ready'" x-cloak class="nbt-layout">
+            <div class="nbt-row-group">
+                <x-filament::button color="gray" icon="tabler-arrow-left" tag="a" x-bind:href="listUrl">
+                    <span x-text="S.back"></span>
+                </x-filament::button>
+
+                <span class="nbt-spacer"></span>
+
+                <span class="nbt-muted" x-text="fileName + ' · ' + formatBytes(fileSize)"></span>
+            </div>
+
+            <div class="nbt-body">
+                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)">
+                    <div x-ref="spacer"></div>
+                    <div class="nbt-content" x-ref="content"></div>
+                </div>
             </div>
         </div>
     </div>

@@ -4,14 +4,32 @@
 // the toolbar and the panels. The rows are drawn by hand, and only those in view, so a file with a hundred
 // thousand tags opens as fast as a small one. Everything from a file reaches the page as textContent.
 
+const ROW_HEIGHT = 28; // same as .nbt-row
+const OVERSCAN = 12; // rows drawn outside of the view, so scrolling doesn't show gaps
+
+const TYPE_LABELS = {
+    [Nbt.BYTE]: 'B', [Nbt.SHORT]: 'S', [Nbt.INT]: 'I', [Nbt.LONG]: 'L', [Nbt.FLOAT]: 'F', [Nbt.DOUBLE]: 'D',
+    [Nbt.BYTE_ARRAY]: 'B[]', [Nbt.STRING]: 'T', [Nbt.LIST]: '[ ]', [Nbt.COMPOUND]: '{ }', [Nbt.INT_ARRAY]: 'I[]', [Nbt.LONG_ARRAY]: 'L[]',
+};
+
 function translate(text, values = {}) {
     return Object.entries(values).reduce((result, [key, value]) => result.replaceAll(':' + key, value), text ?? '');
+}
+
+function formatBytes(bytes) {
+    return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
 Alpine.data('nbtEditor', (config) => {
     const S = config.strings;
 
     let document_ = null;
+    let rows = [];
+    let expanded = new WeakSet();
+    let observer = null;
+    let ui = null;
+
+    const typeName = (type) => S.types[type];
 
     function errorText(error) {
         if (!(error instanceof Nbt.NbtError)) {
@@ -24,15 +42,160 @@ Alpine.data('nbtEditor', (config) => {
 
         return error.params.line ? translate(S.errors.at_line, { text, line: error.params.line }) : text;
     }
+
+    /** What a row shows as its value, and the class that colors it. */
+    function describe(tag) {
+        if (tag.type === Nbt.COMPOUND) {
+            return [translate(tag.value.length === 1 ? S.entry : S.entries, { count: tag.value.length }), 'nbt-v-muted'];
+        }
+
+        if (tag.type === Nbt.LIST) {
+            const of = tag.value.length ? typeName(tag.elementType) : '';
+
+            return [translate(tag.value.length ? S.list_of : S.empty_list, { count: tag.value.length, type: of }), 'nbt-v-muted'];
+        }
+
+        if (Nbt.isArray(tag.type)) {
+            return [translate(S.list_of, { count: tag.value.length, type: typeName(Nbt.ARRAYS[tag.type].element) }), 'nbt-v-muted'];
+        }
+
+        if (tag.type === Nbt.STRING) {
+            return [tag.value.length > 300 ? tag.value.slice(0, 300) + '…' : tag.value, 'nbt-v-string'];
+        }
+
+        return [Nbt.formatNumber(tag.type, tag.value), 'nbt-v-number'];
+    }
+
+    const isExpandable = (tag) => Nbt.isContainer(tag.type) || Nbt.isArray(tag.type);
+
+    function buildRows() {
+        rows = [];
+
+        const visit = (tag, parent, index, depth, up) => {
+            const row = { tag, parent, index, depth, up };
+
+            rows.push(row);
+
+            if (!expanded.has(tag)) {
+                return;
+            }
+
+            if (Nbt.isContainer(tag.type)) {
+                tag.value.forEach((child, childIndex) => visit(child, tag, childIndex, depth + 1, row));
+            } else if (Nbt.isArray(tag.type)) {
+                for (let i = 0; i < tag.value.length; i++) {
+                    rows.push({ array: tag, index: i, depth: depth + 1, up: row });
+                }
+            }
+        };
+
+        visit(document_.root, null, 0, 0, null);
+    }
+
+    function element(tagName, className, text) {
+        const node = document.createElement(tagName);
+
+        node.className = className;
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+    }
+
+    function renderRow(row, index) {
+        const node = element('div', 'nbt-row');
+
+        node.dataset.index = index;
+        node.style.paddingLeft = `${row.depth * 1.25 + 0.25}rem`;
+
+        const guides = element('span', 'nbt-guides');
+
+        guides.style.width = `${row.depth * 1.25}rem`;
+        node.append(guides);
+
+        if (row.array) {
+            const { element: type } = Nbt.ARRAYS[row.array.type];
+
+            node.append(
+                element('span', 'nbt-caret-space'),
+                element('span', `nbt-badge nbt-t-${type}`, TYPE_LABELS[type]),
+                element('span', 'nbt-index', row.index),
+                element('span', 'nbt-value nbt-v-number', String(row.array.value[row.index])),
+            );
+        } else {
+            const { tag } = row;
+            const expandable = isExpandable(tag);
+
+            if (expandable) {
+                const caret = element('button', 'nbt-caret', '▸');
+
+                caret.type = 'button';
+                caret.dataset.toggle = '';
+                caret.tabIndex = -1;
+                caret.classList.toggle('nbt-open', expanded.has(tag));
+                node.append(caret);
+            } else {
+                node.append(element('span', 'nbt-caret-space'));
+            }
+
+            node.append(element('span', `nbt-badge nbt-t-${tag.type}`, TYPE_LABELS[tag.type]));
+
+            if (tag.name !== null) {
+                // Most files leave the root without a name.
+                node.append(element('span', 'nbt-name', tag.name === '' ? (row.parent ? S.no_name : config.fileName) : tag.name));
+            } else {
+                node.append(element('span', 'nbt-index', row.index));
+            }
+
+            const [text, className] = describe(tag);
+
+            node.append(element('span', `nbt-value ${className}`, text));
+        }
+
+        return node;
+    }
+
+    function render() {
+        const viewport = ui.$refs.viewport;
+
+        ui.$refs.spacer.style.height = `${rows.length * ROW_HEIGHT}px`;
+
+        const first = Math.max(0, Math.floor(viewport.scrollTop / ROW_HEIGHT) - OVERSCAN);
+        const last = Math.min(rows.length, Math.ceil((viewport.scrollTop + viewport.clientHeight) / ROW_HEIGHT) + OVERSCAN);
+
+        ui.$refs.content.style.transform = `translateY(${first * ROW_HEIGHT}px)`;
+        ui.$refs.content.replaceChildren(...rows.slice(first, last).map((row, offset) => renderRow(row, first + offset)));
+    }
+
+    function refresh() {
+        buildRows();
+        render();
+    }
+
+    function toggle(tag) {
+        if (expanded.has(tag)) {
+            expanded.delete(tag);
+        } else {
+            expanded.add(tag);
+        }
+
+        refresh();
+    }
+
     return {
         S,
         state: 'loading', // loading, ready, error
         errorMessage: '',
         fileName: config.fileName,
         listUrl: config.listUrl,
+        fileSize: 0,
         canSave: false,
 
         async init() {
+            ui = this;
+
             try {
                 const file = await $wire.openFile();
 
@@ -51,7 +214,18 @@ Alpine.data('nbtEditor', (config) => {
 
                 document_ = await Nbt.parse(new Uint8Array(await response.arrayBuffer()));
 
+                this.fileSize = file.size;
+
+                expanded.add(document_.root);
+                buildRows();
+
                 this.state = 'ready';
+
+                this.$nextTick(() => {
+                    observer = new ResizeObserver(render);
+                    observer.observe(this.$refs.viewport);
+                    refresh();
+                });
             } catch (error) {
                 this.errorMessage = error instanceof Nbt.NbtError ? translate(S.errors.parse_failed, { reason: errorText(error) }) : S.errors.load_failed;
                 this.state = 'error';
@@ -61,5 +235,33 @@ Alpine.data('nbtEditor', (config) => {
                 }
             }
         },
+
+        destroy() {
+            observer?.disconnect();
+        },
+
+        onScroll() {
+            render();
+        },
+
+        rowOf(target) {
+            const node = target.closest('.nbt-row');
+
+            return node ? rows[Number(node.dataset.index)] : null;
+        },
+
+        onClick(event) {
+            const row = this.rowOf(event.target);
+
+            if (!row) {
+                return;
+            }
+
+            if (event.target.closest('[data-toggle]')) {
+                toggle(row.tag);
+            }
+        },
+
+        formatBytes,
     };
 });
