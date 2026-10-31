@@ -496,6 +496,238 @@ const Nbt = (() => {
         return `${formatNumber(tag.type, tag.value)}${SUFFIXES[tag.type] ?? ''}`;
     }
 
+    class SnbtParser {
+        constructor(text) {
+            this.text = text;
+            this.position = 0;
+        }
+
+        fail(code, params = {}) {
+            throw new NbtError(code, { ...params, line: this.text.slice(0, this.position).split('\n').length });
+        }
+
+        skip() {
+            while (/\s/.test(this.text[this.position] ?? '')) {
+                this.position++;
+            }
+        }
+
+        peek() {
+            this.skip();
+
+            return this.text[this.position];
+        }
+
+        expect(character) {
+            if (this.peek() !== character) {
+                this.fail('expected', { what: character });
+            }
+
+            this.position++;
+        }
+
+        document() {
+            const tag = this.value();
+
+            if (this.peek() !== undefined) {
+                this.fail('trailing_text');
+            }
+
+            return tag;
+        }
+
+        value(depth = 0) {
+            if (depth > MAX_DEPTH) {
+                this.fail('nested_too_deeply');
+            }
+
+            const next = this.peek();
+
+            if (next === '{') {
+                return this.compound(depth);
+            }
+
+            if (next === '[') {
+                return this.text.slice(this.position + 1).match(/^\s*[BIL]\s*;/) ? this.array() : this.list(depth);
+            }
+
+            if (next === '"' || next === "'") {
+                return { type: STRING, name: null, value: this.quoted() };
+            }
+
+            return this.scalar();
+        }
+
+        compound(depth) {
+            const tag = { type: COMPOUND, name: null, value: [] };
+
+            this.expect('{');
+
+            while (this.peek() !== '}') {
+                const quoted = this.peek() === '"' || this.peek() === "'";
+                const name = quoted ? this.quoted() : this.word();
+
+                if (name === '') {
+                    this.fail('expected_name');
+                }
+
+                this.expect(':');
+                tag.value.push({ ...this.value(depth + 1), name });
+
+                if (this.peek() !== ',') {
+                    break;
+                }
+
+                this.position++;
+            }
+
+            this.expect('}');
+
+            return tag;
+        }
+
+        list(depth) {
+            const tag = { type: LIST, name: null, value: [], elementType: END };
+
+            this.expect('[');
+
+            while (this.peek() !== ']') {
+                const element = this.value(depth + 1);
+
+                if (tag.value.length && element.type !== tag.elementType) {
+                    this.fail('mixed_list');
+                }
+
+                tag.elementType = element.type;
+                tag.value.push(element);
+
+                if (this.peek() !== ',') {
+                    break;
+                }
+
+                this.position++;
+            }
+
+            this.expect(']');
+
+            return tag;
+        }
+
+        array() {
+            this.expect('[');
+
+            const prefix = this.peek();
+            const type = Number(Object.keys(ARRAYS).find((key) => ARRAYS[key].prefix === prefix));
+            const { array, element } = ARRAYS[type];
+            const values = [];
+
+            this.position++;
+            this.expect(';');
+
+            while (this.peek() !== ']') {
+                const word = this.word().replace(/[bslBSL]$/, '');
+
+                if (word === '') {
+                    this.fail('expected_number');
+                }
+
+                try {
+                    values.push(parseNumber(element, word));
+                } catch (error) {
+                    this.fail(error.message, error.params);
+                }
+
+                if (this.peek() !== ',') {
+                    break;
+                }
+
+                this.position++;
+            }
+
+            this.expect(']');
+
+            return { type, name: null, value: array.from(values) };
+        }
+
+        quoted() {
+            const quoteCharacter = this.text[this.position++];
+            let result = '';
+
+            for (;;) {
+                const character = this.text[this.position++];
+
+                if (character === undefined) {
+                    this.fail('unterminated_string');
+                }
+
+                if (character === quoteCharacter) {
+                    return result;
+                }
+
+                if (character === '\\') {
+                    const escaped = this.text[this.position++];
+
+                    result += { n: '\n', r: '\r', t: '\t' }[escaped] ?? escaped;
+                } else {
+                    result += character;
+                }
+            }
+        }
+
+        word() {
+            this.skip();
+
+            const start = this.position;
+
+            while (/[A-Za-z0-9._+-]/.test(this.text[this.position] ?? '')) {
+                this.position++;
+            }
+
+            return this.text.slice(start, this.position);
+        }
+
+        scalar() {
+            const word = this.word();
+
+            if (word === '') {
+                this.fail('expected_value');
+            }
+
+            if (word === 'true' || word === 'false') {
+                return { type: BYTE, name: null, value: word === 'true' ? 1 : 0 };
+            }
+
+            const match = word.match(/^([-+]?(?:\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|Infinity|NaN))([bBsSlLfFdD]?)$/);
+
+            if (!match) {
+                return { type: STRING, name: null, value: word };
+            }
+
+            const [, number, suffix] = match;
+            const decimal = /[.eEIN]/.test(number);
+            const type = { b: BYTE, s: SHORT, l: LONG, f: FLOAT, d: DOUBLE }[suffix.toLowerCase()] ?? (decimal ? DOUBLE : INT);
+
+            if (decimal && isInteger(type)) {
+                return { type: STRING, name: null, value: word };
+            }
+
+            try {
+                return { type, name: null, value: parseNumber(type, number) };
+            } catch (error) {
+                this.fail(error.message, error.params);
+            }
+        }
+    }
+
+    /**
+     * @param {string} text
+     * @returns {object} a tag without a name
+     * @throws {NbtError}
+     */
+    function parseSnbt(text) {
+        return new SnbtParser(text).document();
+    }
+
     return {
         END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY, LONG_ARRAY,
         ARRAYS,
@@ -503,7 +735,7 @@ const Nbt = (() => {
         isArray, isContainer, isInteger, isNumber,
         read, write, parse, serialize, detectCompression,
         formatNumber, parseNumber,
-        stringify,
+        stringify, parseSnbt,
     };
 })();
 
