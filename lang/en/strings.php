@@ -23,6 +23,7 @@ return [
         'read_only' => 'Read only',
         'unsaved_badge' => 'Unsaved changes',
         'unsaved' => 'There are unsaved changes. Leave anyway?',
+        'server_running' => 'The server is running. Minecraft keeps some files in memory and overwrites them, for example level.dat and player data. Stop the server before you edit those.',
         'no_name' => '(no name)',
         'name' => 'Name',
         'type' => 'Type',

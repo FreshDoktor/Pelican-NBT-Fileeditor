@@ -862,6 +862,7 @@ Alpine.data('nbtEditor', (config) => {
         fileName: config.fileName,
         listUrl: config.listUrl,
         fileSize: 0,
+        offline: true,
         canSave: false,
         dirty: false,
         canUndo: false,
@@ -903,6 +904,7 @@ Alpine.data('nbtEditor', (config) => {
                 modified = file.modified;
 
                 this.fileSize = file.size;
+                this.offline = file.offline;
                 this.canSave = file.canSave;
                 this.compression = document_.compression;
 

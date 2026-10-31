@@ -13,6 +13,7 @@
             .nbt-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 0.75rem; }
             @media (max-width: 1024px) { .nbt-body { grid-template-columns: minmax(0, 1fr); } }
             .nbt-card { border: 1px solid var(--nbt-border); border-radius: 0.75rem; padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
+            .nbt-warning { border-color: rgba(234, 179, 8, 0.6); background: rgba(234, 179, 8, 0.08); font-size: 0.8125rem; }
             .nbt-danger { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.08); }
             .nbt-viewport { position: relative; height: 70vh; min-height: 24rem; overflow: auto; border: 1px solid var(--nbt-border); border-radius: 0.75rem; outline: none; }
             .nbt-viewport:focus-visible { border-color: rgb(59, 130, 246); }
@@ -109,6 +110,8 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </div>
+
+            <div class="nbt-card nbt-warning" x-show="!offline" x-text="S.server_running"></div>
 
             <div class="nbt-body">
                 <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)" x-on:contextmenu="onContextMenu($event)" x-on:keydown="onKeyDown($event)" x-on:paste="onPaste($event)">
