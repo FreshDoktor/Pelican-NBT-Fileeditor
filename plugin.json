@@ -1,0 +1,18 @@
+{
+    "id": "minecraft-nbt-editor",
+    "name": "Minecraft NBT Editor",
+    "author": "FreshDoktor",
+    "version": "0.1.0",
+    "description": "Opens NBT files right from the file manager and edits them in a tree view",
+    "category": "plugin",
+    "url": null,
+    "update_url": null,
+    "namespace": "FreshDoktor\\MinecraftNbtEditor",
+    "class": "MinecraftNbtEditorPlugin",
+    "panels": [
+        "server"
+    ],
+    "panel_version": null,
+    "api_version": 1,
+    "composer_packages": null
+}
