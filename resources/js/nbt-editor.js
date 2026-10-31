@@ -26,6 +26,7 @@ Alpine.data('nbtEditor', (config) => {
     let document_ = null;
     let rows = [];
     let expanded = new WeakSet();
+    let selection = null; // { tag } or, for an entry of an array, { array, index }
     let observer = null;
     let ui = null;
 
@@ -92,6 +93,14 @@ Alpine.data('nbtEditor', (config) => {
         visit(document_.root, null, 0, 0, null);
     }
 
+    const isSelected = (row) => selection !== null && (row.array
+        ? selection.array === row.array && selection.index === row.index
+        : selection.tag === row.tag);
+
+    const selectedIndex = () => rows.findIndex(isSelected);
+
+    const selectedRow = () => rows[selectedIndex()] ?? null;
+
     function element(tagName, className, text) {
         const node = document.createElement(tagName);
 
@@ -106,8 +115,10 @@ Alpine.data('nbtEditor', (config) => {
 
     function renderRow(row, index) {
         const node = element('div', 'nbt-row');
+        const selected = isSelected(row);
 
         node.dataset.index = index;
+        node.classList.toggle('nbt-selected', selected);
         node.style.paddingLeft = `${row.depth * 1.25 + 0.25}rem`;
 
         const guides = element('span', 'nbt-guides');
@@ -169,9 +180,44 @@ Alpine.data('nbtEditor', (config) => {
         ui.$refs.content.replaceChildren(...rows.slice(first, last).map((row, offset) => renderRow(row, first + offset)));
     }
 
+    function scrollToRow(index) {
+        const viewport = ui.$refs.viewport;
+        const top = index * ROW_HEIGHT;
+
+        if (top < viewport.scrollTop) {
+            viewport.scrollTop = top;
+        } else if (top + ROW_HEIGHT > viewport.scrollTop + viewport.clientHeight) {
+            viewport.scrollTop = top + ROW_HEIGHT - viewport.clientHeight;
+        }
+    }
+
     function refresh() {
         buildRows();
         render();
+    }
+
+    function select(target, scroll = true) {
+        selection = target;
+
+        const index = selectedIndex();
+
+        if (scroll && index >= 0) {
+            scrollToRow(index);
+        }
+
+        render();
+    }
+
+    function selectRow(row) {
+        select(row.array ? { array: row.array, index: row.index } : { tag: row.tag });
+    }
+
+    function moveSelection(delta) {
+        const next = Math.max(0, Math.min(rows.length - 1, selectedIndex() + delta));
+
+        if (rows[next]) {
+            selectRow(rows[next]);
+        }
     }
 
     function toggle(tag) {
@@ -217,6 +263,7 @@ Alpine.data('nbtEditor', (config) => {
                 this.fileSize = file.size;
 
                 expanded.add(document_.root);
+                selection = { tag: document_.root };
                 buildRows();
 
                 this.state = 'ready';
@@ -259,7 +306,41 @@ Alpine.data('nbtEditor', (config) => {
 
             if (event.target.closest('[data-toggle]')) {
                 toggle(row.tag);
+            } else {
+                selectRow(row);
             }
+        },
+
+        onKeyDown(event) {
+            const row = selectedRow();
+
+            if (event.key === 'ArrowUp') {
+                moveSelection(-1);
+            } else if (event.key === 'ArrowDown') {
+                moveSelection(1);
+            } else if (event.key === 'PageUp') {
+                moveSelection(-20);
+            } else if (event.key === 'PageDown') {
+                moveSelection(20);
+            } else if (event.key === 'ArrowRight' && row?.tag && isExpandable(row.tag)) {
+                if (expanded.has(row.tag)) {
+                    moveSelection(1);
+                } else {
+                    toggle(row.tag);
+                }
+            } else if (event.key === 'ArrowLeft' && row?.tag && expanded.has(row.tag)) {
+                toggle(row.tag);
+            } else if (event.key === 'ArrowLeft' && row) {
+                const parent = row.array ?? row.parent;
+
+                if (parent) {
+                    select({ tag: parent });
+                }
+            } else {
+                return;
+            }
+
+            event.preventDefault();
         },
 
         formatBytes,

@@ -12,9 +12,11 @@
             .nbt-card { border: 1px solid var(--nbt-border); border-radius: 0.75rem; padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
             .nbt-danger { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.08); }
             .nbt-viewport { position: relative; height: 70vh; min-height: 24rem; overflow: auto; border: 1px solid var(--nbt-border); border-radius: 0.75rem; outline: none; }
+            .nbt-viewport:focus-visible { border-color: rgb(59, 130, 246); }
             .nbt-content { position: absolute; top: 0; left: 0; min-width: 100%; }
             .nbt-row { position: relative; display: flex; align-items: center; gap: 0.375rem; height: 28px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; cursor: default; user-select: none; padding-right: 2rem; }
             .nbt-row:hover { background: var(--nbt-hover); }
+            .nbt-row.nbt-selected { background: var(--nbt-selected); }
             .nbt-guides { position: absolute; left: 0.75rem; top: 0; bottom: 0; background-image: repeating-linear-gradient(to right, var(--nbt-border) 0 1px, transparent 1px 1.25rem); pointer-events: none; }
             .nbt-caret, .nbt-caret-space { flex: none; width: 1.125rem; text-align: center; }
             .nbt-caret { color: var(--nbt-muted); transition: transform 0.1s; }
@@ -57,7 +59,7 @@
             </div>
 
             <div class="nbt-body">
-                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)">
+                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)" x-on:keydown="onKeyDown($event)">
                     <div x-ref="spacer"></div>
                     <div class="nbt-content" x-ref="content"></div>
                 </div>
