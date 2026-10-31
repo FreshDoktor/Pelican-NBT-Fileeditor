@@ -3,9 +3,13 @@
 namespace FreshDoktor\MinecraftNbtEditor\Services;
 
 use App\Enums\ContainerStatus;
+use App\Enums\NodeJwtScope;
 use App\Models\Server;
+use App\Models\User;
 use App\Repositories\Daemon\DaemonFileRepository;
 use App\Repositories\Daemon\DaemonServerRepository;
+use App\Services\Nodes\NodeJWTService;
+use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Http\Client\RequestException;
 
@@ -18,6 +22,9 @@ use Illuminate\Http\Client\RequestException;
  */
 class NbtFileService
 {
+    // Minutes a link handed to the browser stays valid.
+    protected const LINK_MINUTES = 15;
+
     public static function isJavaServer(Server $server): bool
     {
         $server->loadMissing('egg');
@@ -74,6 +81,24 @@ class NbtFileService
         }
 
         return null;
+    }
+
+    /**
+     * Link the browser downloads a file with, straight from the daemon. It works once.
+     */
+    public function getDownloadLink(Server $server, User $user, string $path): string
+    {
+        $token = app(NodeJWTService::class)
+            ->setExpiresAt(CarbonImmutable::now()->addMinutes(self::LINK_MINUTES))
+            ->setScopes(NodeJwtScope::FileDownload)
+            ->setUser($user)
+            ->setClaims([
+                'file_path' => $path,
+                'server_uuid' => $server->uuid,
+            ])
+            ->handle($server->node, $user->id.$server->uuid);
+
+        return $server->node->getConnectionAddress().'/download/file?token='.$token->toString();
     }
 
     public function directoryOf(string $path): string
