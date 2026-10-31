@@ -3,6 +3,7 @@
 namespace FreshDoktor\MinecraftNbtEditor\Filament\Server\Pages;
 
 use App\Enums\SubuserPermission;
+use App\Facades\Activity;
 use App\Filament\Server\Resources\Files\FileResource;
 use App\Filament\Server\Resources\Files\Pages\ListFiles;
 use App\Models\Server;
@@ -93,6 +94,10 @@ class NbtEditor extends Page
             return ['error' => 'too_large'];
         }
 
+        Activity::event('server:file.read')
+            ->property('file', $this->path)
+            ->log();
+
         return [
             ...$file,
             'url' => $this->service()->getDownloadLink($server, user(), $this->path),
@@ -151,6 +156,10 @@ class NbtEditor extends Page
 
             return ['ok' => false];
         }
+
+        Activity::event('server:file.write')
+            ->property('file', $this->path)
+            ->log();
 
         return ['ok' => true, 'modified' => $this->service()->getFileInfo($server, $this->path)['modified'] ?? ''];
     }
