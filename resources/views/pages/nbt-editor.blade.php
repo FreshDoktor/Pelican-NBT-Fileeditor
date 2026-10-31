@@ -94,7 +94,7 @@
             </div>
 
             <div class="nbt-body">
-                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)" x-on:contextmenu="onContextMenu($event)" x-on:keydown="onKeyDown($event)">
+                <div class="nbt-viewport" tabindex="0" x-ref="viewport" x-on:scroll.passive="onScroll()" x-on:click="onClick($event)" x-on:contextmenu="onContextMenu($event)" x-on:keydown="onKeyDown($event)" x-on:paste="onPaste($event)">
                     <div x-ref="spacer"></div>
                     <div class="nbt-content" x-ref="content"></div>
                 </div>

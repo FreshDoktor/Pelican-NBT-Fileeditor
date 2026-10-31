@@ -43,6 +43,7 @@ Alpine.data('nbtEditor', (config) => {
     let expanded = new WeakSet();
     let selection = null; // { tag } or, for an entry of an array, { array, index }
     let editing = null; // { field: 'name' | 'value', input }
+    let clipboard = null;
     let undoStack = [];
     let redoStack = [];
     let nextCommand = 1;
@@ -652,6 +653,32 @@ Alpine.data('nbtEditor', (config) => {
         select({ tag: entry });
     }
 
+    function copy(row) {
+        if (row.array) {
+            return;
+        }
+
+        clipboard = { name: row.tag.name, snbt: Nbt.stringify(row.tag) };
+        navigator.clipboard?.writeText(clipboard.snbt).catch(() => {});
+        notify(S.copied, null, 'success');
+    }
+
+    function paste(row, text) {
+        try {
+            // What the editor copied itself keeps its name, the text on the clipboard has none.
+            const fromEditor = clipboard !== null && clipboard.snbt === text.trim();
+            const tag = { ...Nbt.parseSnbt(text), name: fromEditor ? clipboard.name : null };
+            const inside = !row.array && Nbt.isContainer(row.tag.type);
+            const container = inside ? row.tag : row.parent;
+
+            if (container) {
+                insert(container, inside ? container.value.length : row.index + 1, tag);
+            }
+        } catch (error) {
+            notify(S.invalid_value, errorText(error), 'danger');
+        }
+    }
+
     function menuFor(row) {
         const tag = row.tag;
         const canAdd = !row.array && Nbt.isContainer(tag.type);
@@ -672,6 +699,8 @@ Alpine.data('nbtEditor', (config) => {
             }
 
             items.push({ label: S.edit_snbt, run: () => openSnbt(row) });
+            items.push({ label: S.copy, hint: 'Ctrl+C', run: () => copy(row) });
+            items.push({ label: S.paste, hint: 'Ctrl+V', disabled: clipboard === null, run: () => paste(row, clipboard.snbt) });
 
             if (row.parent) {
                 items.push({ label: S.duplicate, hint: 'Ctrl+D', run: () => duplicate(row) });
@@ -941,11 +970,23 @@ Alpine.data('nbtEditor', (config) => {
                 remove(row);
             } else if (mod && event.key === 'd' && this.canSave && row) {
                 duplicate(row);
+            } else if (mod && event.key === 'c' && row && !window.getSelection()?.toString()) {
+                copy(row);
             } else {
                 return;
             }
 
             event.preventDefault();
+        },
+
+        onPaste(event) {
+            const row = selectedRow();
+            const text = event.clipboardData?.getData('text');
+
+            if (this.canSave && row && text) {
+                event.preventDefault();
+                paste(row, text);
+            }
         },
 
         onWindowKeyDown(event) {
