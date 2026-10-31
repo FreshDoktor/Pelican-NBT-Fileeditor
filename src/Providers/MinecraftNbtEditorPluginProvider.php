@@ -6,6 +6,7 @@ use App\Enums\SubuserPermission;
 use App\Enums\TablerIcon;
 use App\Filament\Server\Resources\Files\FileResource;
 use App\Filament\Server\Resources\Files\Pages\ListFiles;
+use App\Filament\Server\Resources\Files\Pages\SearchFiles;
 use App\Models\File;
 use App\Models\Server;
 use Filament\Facades\Filament;
@@ -36,6 +37,9 @@ class MinecraftNbtEditorPluginProvider extends ServiceProvider
                 Livewire::listen($event, function (Component $component) {
                     if ($component instanceof ListFiles) {
                         $this->addEditorToTable($component->getTable(), fn (File $file) => join_paths($component->path, $file->name));
+                    } elseif ($component instanceof SearchFiles) {
+                        // Search results are named by their whole path.
+                        $this->addEditorToTable($component->getTable(), fn (File $file) => $file->name);
                     }
                 });
             }
