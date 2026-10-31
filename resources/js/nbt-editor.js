@@ -572,6 +572,27 @@ Alpine.data('nbtEditor', (config) => {
         select({ tag: neighbor ?? parent });
     }
 
+    function duplicate(row) {
+        if (!row.array && row.parent) {
+            insert(row.parent, row.index + 1, Nbt.clone(row.tag));
+        }
+    }
+
+    function move(row, delta) {
+        const target = row.index + delta;
+
+        if (row.array || !row.parent || target < 0 || target >= row.parent.value.length) {
+            return;
+        }
+
+        const { parent, index } = row;
+        const swap = () => {
+            [parent.value[index], parent.value[target]] = [parent.value[target], parent.value[index]];
+        };
+
+        run(swap, swap);
+    }
+
     function menuFor(row) {
         const tag = row.tag;
         const canAdd = !row.array && Nbt.isContainer(tag.type);
@@ -589,6 +610,12 @@ Alpine.data('nbtEditor', (config) => {
         if (!row.array) {
             if (row.parent?.type === Nbt.COMPOUND) {
                 items.push({ label: S.rename, hint: 'F2', run: () => startEdit('name') });
+            }
+
+            if (row.parent) {
+                items.push({ label: S.duplicate, hint: 'Ctrl+D', run: () => duplicate(row) });
+                items.push({ label: S.move_up, hint: 'Alt+↑', disabled: row.index === 0, run: () => move(row, -1) });
+                items.push({ label: S.move_down, hint: 'Alt+↓', disabled: row.index === row.parent.value.length - 1, run: () => move(row, 1) });
             }
         }
 
@@ -813,8 +840,11 @@ Alpine.data('nbtEditor', (config) => {
 
         onKeyDown(event) {
             const row = selectedRow();
+            const mod = event.ctrlKey || event.metaKey;
 
-            if (event.key === 'ArrowUp') {
+            if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && this.canSave && row) {
+                move(row, event.key === 'ArrowUp' ? -1 : 1);
+            } else if (event.key === 'ArrowUp') {
                 moveSelection(-1);
             } else if (event.key === 'ArrowDown') {
                 moveSelection(1);
@@ -842,6 +872,8 @@ Alpine.data('nbtEditor', (config) => {
                 startEdit('name');
             } else if (event.key === 'Delete' && this.canSave && row) {
                 remove(row);
+            } else if (mod && event.key === 'd' && this.canSave && row) {
+                duplicate(row);
             } else {
                 return;
             }
